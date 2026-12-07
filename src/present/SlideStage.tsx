@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
-import { SLIDE_HEIGHT, SLIDE_WIDTH, type Deck } from "../model/schema";
+import { SLIDE_HEIGHT, SLIDE_WIDTH, type Deck, type VideoElement } from "../model/schema";
 import { SlideView } from "../render/SlideView";
 
 interface Layer {
@@ -9,7 +9,22 @@ interface Layer {
 }
 
 /** Full-bleed, letterboxed slide with fade/slide transitions between indices. */
-export function SlideStage({ deck, index, black = false, onClick }: { deck: Deck; index: number; black?: boolean; onClick?: () => void }) {
+export function SlideStage({
+  deck,
+  index,
+  black = false,
+  onClick,
+  playing = true,
+  onMediaEnded,
+}: {
+  deck: Deck;
+  index: number;
+  black?: boolean;
+  onClick?: () => void;
+  /** Play videos on the visible slide. */
+  playing?: boolean;
+  onMediaEnded?: (el: VideoElement) => void;
+}) {
   const ref = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
   const seq = useRef(0);
@@ -42,7 +57,8 @@ export function SlideStage({ deck, index, black = false, onClick }: { deck: Deck
       { key: ++seq.current, index: from, cls: `t-${t.type}-out-${dir}` },
       { key: ++seq.current, index, cls: `t-${t.type}-in-${dir}` },
     ]);
-    const timer = window.setTimeout(() => setLayers([{ key: ++seq.current, index, cls: "" }]), t.durationMs + 30);
+    // Keep the incoming layer's key so its video keeps playing instead of remounting.
+    const timer = window.setTimeout(() => setLayers((ls) => ls.slice(-1).map((l) => ({ ...l, cls: "" }))), t.durationMs + 30);
     return () => window.clearTimeout(timer);
     // deck changes alone must not restart transitions
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -59,7 +75,13 @@ export function SlideStage({ deck, index, black = false, onClick }: { deck: Deck
           if (!slide) return null;
           return (
             <div key={l.key} className={`stage-layer ${l.cls}`} style={{ "--dur": `${dur}ms` } as CSSProperties}>
-              <SlideView deck={deck} slide={slide} width={width} />
+              <SlideView
+                deck={deck}
+                slide={slide}
+                width={width}
+                playing={playing && l.index === index && !l.cls.includes("-out-")}
+                onMediaEnded={onMediaEnded}
+              />
             </div>
           );
         })}

@@ -1,5 +1,5 @@
 import { memo, type CSSProperties } from "react";
-import { SLIDE_HEIGHT, SLIDE_WIDTH, type Deck, type Slide } from "../model/schema";
+import { SLIDE_HEIGHT, SLIDE_WIDTH, type Deck, type Slide, type VideoElement } from "../model/schema";
 import { getTheme } from "../model/themes";
 import { ElementView } from "./ElementView";
 import { resolveBackground } from "./resolve";
@@ -15,10 +15,13 @@ export interface SlideViewProps {
   placeholders?: boolean;
   className?: string;
   style?: CSSProperties;
+  /** Play videos (presentation only). Otherwise videos show their still frame. */
+  playing?: boolean;
+  onMediaEnded?: (el: VideoElement) => void;
 }
 
 /** Renders a slide at its logical 1920×1080 size, scaled to `width`. Used by editor, thumbnails, presenter and export. */
-export const SlideView = memo(function SlideView({ deck, slide, width, hiddenIds, placeholders = false, className, style }: SlideViewProps) {
+export const SlideView = memo(function SlideView({ deck, slide, width, hiddenIds, placeholders = false, className, style, playing = false, onMediaEnded }: SlideViewProps) {
   const theme = getTheme(deck.themeId);
   const scale = width / SLIDE_WIDTH;
   return (
@@ -41,7 +44,7 @@ export const SlideView = memo(function SlideView({ deck, slide, width, hiddenIds
         }}
       >
         {slide.elements.map((el) =>
-          hiddenIds?.includes(el.id) ? null : <ElementView key={el.id} el={el} deck={deck} theme={theme} placeholders={placeholders} />,
+          hiddenIds?.includes(el.id) ? null : <ElementView key={el.id} el={el} deck={deck} theme={theme} placeholders={placeholders} playing={playing} onMediaEnded={onMediaEnded} />,
         )}
       </div>
     </div>

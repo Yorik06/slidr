@@ -75,10 +75,10 @@ export function keyToNav(key: string): NavAction | null {
   }
 }
 
-export function applyNav(index: number, count: number, action: NavAction): number {
+export function applyNav(index: number, count: number, action: NavAction, loop = false): number {
   switch (action) {
     case "next":
-      return Math.min(index + 1, count - 1);
+      return loop && index >= count - 1 ? 0 : Math.min(index + 1, count - 1);
     case "prev":
       return Math.max(index - 1, 0);
     case "first":

@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { FONT_CHOICES, getTheme } from "../model/themes";
 import { updateElement } from "../model/ops";
-import { transitionTypes, type ImageElement, type ShapeElement, type Slide, type SlideElement, type TextElement, type TextStyle } from "../model/schema";
+import { transitionTypes, type VideoElement, type ImageElement, type ShapeElement, type Slide, type SlideElement, type TextElement, type TextStyle } from "../model/schema";
 import { resolveBackground, resolveFill, resolveTextColor } from "../render/resolve";
 import { selectCurrentSlide, useEditor } from "../state/store";
 import { deleteSelection, layerSelection } from "./actions";
@@ -150,6 +150,35 @@ function ImageInspector({ el, slideId }: { el: ImageElement; slideId: string }) 
   );
 }
 
+function Check({ label, checked, onChange, testId }: { label: string; checked: boolean; onChange: (v: boolean) => void; testId?: string }) {
+  return (
+    <label className="check">
+      <input type="checkbox" checked={checked} data-testid={testId} onChange={(e) => onChange(e.target.checked)} />
+      {label}
+    </label>
+  );
+}
+
+function VideoInspector({ el, slideId }: { el: VideoElement; slideId: string }) {
+  const set = (p: Partial<VideoElement>, k: string) => patchEl<VideoElement>(slideId, el.id, p, k);
+  return (
+    <section>
+      <h3>Video</h3>
+      <div className="seg" role="group" aria-label="Video fit">
+        {(["contain", "cover"] as const).map((f) => (
+          <button key={f} aria-pressed={el.fit === f} onClick={() => set({ fit: f }, "fit")}>
+            {f === "contain" ? "Fit" : "Fill"}
+          </button>
+        ))}
+      </div>
+      <Check label="Muted" checked={el.muted} onChange={(v) => set({ muted: v }, "muted")} />
+      <Check label="Loop" checked={el.loop} onChange={(v) => set({ loop: v }, "loop")} />
+      <Check label="Next slide when the video ends" checked={el.advanceOnEnd} onChange={(v) => set({ advanceOnEnd: v }, "aoe")} />
+      <p className="muted small">Plays automatically when the slide is shown.</p>
+    </section>
+  );
+}
+
 function ArrangeInspector({ el, slideId }: { el: SlideElement; slideId: string }) {
   const set = (p: Partial<SlideElement>, k: string) => patchEl(slideId, el.id, p, k);
   return (
@@ -190,6 +219,7 @@ function SlideInspector({ slide }: { slide: Slide }) {
   const update = useEditor.getState().update;
   const theme = getTheme(deck.themeId);
   return (
+    <>
     <section>
       <h3>Slide</h3>
       <div className="row">
@@ -263,6 +293,56 @@ function SlideInspector({ slide }: { slide: Slide }) {
         Apply transition to all slides
       </button>
     </section>
+    <section>
+      <h3>Playback</h3>
+      <Check
+        label="Advance automatically"
+        testId="auto-advance"
+        checked={slide.autoAdvanceMs !== null}
+        onChange={(on) =>
+          update((d) => {
+            const s = d.slides.find((x) => x.id === slide.id);
+            if (s) s.autoAdvanceMs = on ? 5000 : null;
+          })
+        }
+      />
+      {slide.autoAdvanceMs !== null && (
+        <Field label="After (seconds)">
+          <NumberInput
+            value={slide.autoAdvanceMs / 1000}
+            min={0.5}
+            max={3600}
+            step={0.5}
+            onChange={(v) =>
+              update((d) => {
+                const s = d.slides.find((x) => x.id === slide.id);
+                if (s) s.autoAdvanceMs = Math.round(Math.min(3600, Math.max(0.5, v)) * 1000);
+              }, `auto:${slide.id}`)
+            }
+          />
+        </Field>
+      )}
+      <button
+        onClick={() =>
+          update((d) => {
+            for (const s of d.slides) s.autoAdvanceMs = slide.autoAdvanceMs;
+          })
+        }
+      >
+        Apply timing to all slides
+      </button>
+      <Check
+        label="Loop the show"
+        testId="loop"
+        checked={deck.loop}
+        onChange={(v) =>
+          update((d) => {
+            d.loop = v;
+          })
+        }
+      />
+    </section>
+    </>
   );
 }
 
@@ -278,6 +358,7 @@ export function Inspector() {
           {el.type === "text" && <TextInspector el={el} slideId={slide.id} />}
           {el.type === "shape" && <ShapeInspector el={el} slideId={slide.id} />}
           {el.type === "image" && <ImageInspector el={el} slideId={slide.id} />}
+          {el.type === "video" && <VideoInspector el={el} slideId={slide.id} />}
           <ArrangeInspector el={el} slideId={slide.id} />
         </>
       ) : selected.length > 1 ? (

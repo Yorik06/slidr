@@ -116,6 +116,13 @@ export function moveLayer(deck: Deck, slideId: string, elId: string, move: Layer
 /** Remove assets no element references any more. */
 export function pruneAssets(deck: Deck): void {
   const used = new Set<string>();
-  for (const s of deck.slides) for (const e of s.elements) if (e.type === "image" && e.assetId) used.add(e.assetId);
+  for (const s of deck.slides)
+    for (const e of s.elements) {
+      if (e.type === "image" && e.assetId) used.add(e.assetId);
+      if (e.type === "video") {
+        used.add(e.assetId);
+        if (e.posterAssetId) used.add(e.posterAssetId);
+      }
+    }
   for (const key of Object.keys(deck.assets)) if (!used.has(key)) delete deck.assets[key];
 }

@@ -3,6 +3,7 @@ import { useEditor } from "../state/store";
 import { SlideView } from "../render/SlideView";
 import { applyNav, keyToNav, openChannel, type Channel, type NavAction } from "./channel";
 import { SlideStage } from "./SlideStage";
+import { useAutoAdvance } from "./autoAdvance";
 import { closeAudienceWindow, openAudienceWindow, type MonitorInfo } from "./windows";
 
 export function formatElapsed(ms: number): string {
@@ -47,8 +48,8 @@ export function PresenterView() {
   const [clock, setClock] = useState(() => new Date());
   const timer = useTimer();
   const channel = useRef<Channel | null>(null);
-  const state = useRef({ index, black, count: deck.slides.length });
-  state.current = { index, black, count: deck.slides.length };
+  const state = useRef({ index, black, count: deck.slides.length, loop: deck.loop });
+  state.current = { index, black, count: deck.slides.length, loop: deck.loop };
 
   const end = useCallback(() => {
     void closeAudienceWindow();
@@ -63,7 +64,7 @@ export function PresenterView() {
       if (action === "end") return end();
       if (action === "black") return setBlack((b) => !b);
       setBlack(false);
-      setIndex((i) => applyNav(i, state.current.count, action));
+      setIndex((i) => applyNav(i, state.current.count, action, state.current.loop));
     },
     [end],
   );
@@ -121,8 +122,10 @@ export function PresenterView() {
     return () => window.removeEventListener("keydown", onKey);
   }, [nav]);
 
+  useAutoAdvance(deck.slides[index], index, black, () => nav("next"));
+
   const slide = deck.slides[index]!;
-  const next = deck.slides[index + 1];
+  const next = deck.slides[index + 1] ?? (deck.loop ? deck.slides[0] : undefined);
 
   return (
     <div className="presenter" data-testid="presenter">
@@ -153,7 +156,8 @@ export function PresenterView() {
           <div className="label">
             Current — {index + 1} / {deck.slides.length}
           </div>
-          <SlideStage deck={deck} index={index} black={black} onClick={() => nav("next")} />
+          {/* Videos play (with sound) in the audience window only; this preview shows their still frame. */}
+          <SlideStage deck={deck} index={index} black={black} playing={false} onClick={() => nav("next")} />
         </div>
         <div className="presenter-side">
           <div className="label">Next</div>

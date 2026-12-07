@@ -1,5 +1,5 @@
-import type { CSSProperties, ReactElement } from "react";
-import type { Deck, ImageElement, ShapeElement, SlideElement, TextElement } from "../model/schema";
+import { useEffect, useRef, type CSSProperties, type ReactElement } from "react";
+import type { Deck, ImageElement, ShapeElement, SlideElement, TextElement, VideoElement } from "../model/schema";
 import type { Theme } from "../model/themes";
 import { assetUrl } from "./assets";
 import { resolveFill, resolveFont, resolveTextColor } from "./resolve";
@@ -79,6 +79,47 @@ function ImageView({ el, deck, placeholder }: { el: ImageElement; deck: Deck; pl
   );
 }
 
+function VideoView({ el, deck, playing, onEnded }: { el: VideoElement; deck: Deck; playing: boolean; onEnded?: () => void }) {
+  const ref = useRef<HTMLVideoElement>(null);
+  useEffect(() => {
+    const v = ref.current;
+    if (!v || !playing) return;
+    v.currentTime = 0;
+    v.play().catch(() => {
+      // Autoplay with sound can be refused by the webview; fall back to muted playback.
+      v.muted = true;
+      void v.play().catch(() => undefined);
+    });
+  }, [playing]);
+  const poster = assetUrl(deck.assets[el.posterAssetId]);
+  if (!playing) {
+    // Editor, thumbnails and exports show the still frame.
+    return (
+      <div data-el={el.id} style={{ ...boxStyle(el), background: "#000" }}>
+        {poster && <img src={poster} alt="" draggable={false} style={{ width: "100%", height: "100%", objectFit: el.fit, display: "block" }} />}
+        <svg viewBox="0 0 100 100" width={Math.min(el.w, el.h) * 0.22} style={{ position: "absolute", left: "50%", top: "50%", transform: "translate(-50%,-50%)", opacity: 0.85 }}>
+          <circle cx="50" cy="50" r="48" fill="rgba(0,0,0,0.55)" />
+          <polygon points="40,30 72,50 40,70" fill="#fff" />
+        </svg>
+      </div>
+    );
+  }
+  return (
+    <video
+      ref={ref}
+      data-el={el.id}
+      src={assetUrl(deck.assets[el.assetId]) ?? undefined}
+      poster={poster ?? undefined}
+      muted={el.muted}
+      loop={el.loop && !el.advanceOnEnd}
+      playsInline
+      preload="auto"
+      onEnded={onEnded}
+      style={{ ...boxStyle(el), objectFit: el.fit, display: "block", background: "#000" }}
+    />
+  );
+}
+
 function ShapeView({ el, theme }: { el: ShapeElement; theme: Theme }) {
   const fill = resolveFill(el, theme);
   const sw = el.strokeWidth;
@@ -121,12 +162,28 @@ function ShapeView({ el, theme }: { el: ShapeElement; theme: Theme }) {
   );
 }
 
-export function ElementView({ el, deck, theme, placeholders }: { el: SlideElement; deck: Deck; theme: Theme; placeholders: boolean }) {
+export function ElementView({
+  el,
+  deck,
+  theme,
+  placeholders,
+  playing = false,
+  onMediaEnded,
+}: {
+  el: SlideElement;
+  deck: Deck;
+  theme: Theme;
+  placeholders: boolean;
+  playing?: boolean;
+  onMediaEnded?: (el: VideoElement) => void;
+}) {
   switch (el.type) {
     case "text":
       return <TextView el={el} theme={theme} />;
     case "image":
       return <ImageView el={el} deck={deck} placeholder={placeholders} />;
+    case "video":
+      return <VideoView el={el} deck={deck} playing={playing} onEnded={onMediaEnded ? () => onMediaEnded(el) : undefined} />;
     case "shape":
       return <ShapeView el={el} theme={theme} />;
   }

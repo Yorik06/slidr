@@ -46,6 +46,20 @@ export const imageElementSchema = z.object({
   opacity: z.number().min(0).max(1),
 });
 
+export const videoElementSchema = z.object({
+  ...box,
+  type: z.literal("video"),
+  /** Key into deck.assets (a video/* asset). */
+  assetId: z.string().min(1),
+  /** Still frame (image/* asset) shown in the editor, thumbnails and exports. */
+  posterAssetId: z.string(),
+  fit: z.enum(["contain", "cover"]),
+  muted: z.boolean(),
+  loop: z.boolean(),
+  /** While presenting, go to the next slide when the video ends. */
+  advanceOnEnd: z.boolean(),
+});
+
 export const shapeKinds = ["rect", "roundRect", "ellipse", "triangle", "line", "arrow"] as const;
 
 export const shapeElementSchema = z.object({
@@ -58,7 +72,7 @@ export const shapeElementSchema = z.object({
   strokeWidth: z.number().min(0),
 });
 
-export const elementSchema = z.discriminatedUnion("type", [textElementSchema, imageElementSchema, shapeElementSchema]);
+export const elementSchema = z.discriminatedUnion("type", [textElementSchema, imageElementSchema, videoElementSchema, shapeElementSchema]);
 
 export const layoutIds = ["title", "titleContent", "twoColumn", "imageCaption", "blank"] as const;
 export const themeIds = ["paper", "midnight", "ocean", "sunset", "forest"] as const;
@@ -75,11 +89,13 @@ export const slideSchema = z.object({
     type: z.enum(transitionTypes),
     durationMs: z.number().int().min(0).max(5000),
   }),
+  /** While presenting, advance automatically after this many ms (null = manual). */
+  autoAdvanceMs: z.number().int().min(500).max(3_600_000).nullable(),
 });
 
 export const assetSchema = z.object({
   name: z.string(),
-  mime: z.string().regex(/^image\//),
+  mime: z.string().regex(/^(image|video)\//),
   /** Base64 encoded bytes (no data: prefix). */
   data: z.string(),
 });
@@ -103,6 +119,8 @@ export const deckSchema = z.object({
   size: z.object({ width: z.literal(SLIDE_WIDTH), height: z.literal(SLIDE_HEIGHT) }),
   slides: z.array(slideSchema).min(1),
   assets: z.record(z.string(), assetSchema),
+  /** Restart from the first slide after the last one (slideshows / kiosks). */
+  loop: z.boolean(),
   github: githubLinkSchema.optional(),
 });
 
@@ -110,6 +128,7 @@ export type TextStyle = z.infer<typeof textStyleSchema>;
 export type TextElement = z.infer<typeof textElementSchema>;
 export type ImageElement = z.infer<typeof imageElementSchema>;
 export type ShapeElement = z.infer<typeof shapeElementSchema>;
+export type VideoElement = z.infer<typeof videoElementSchema>;
 export type ShapeKind = ShapeElement["shape"];
 export type SlideElement = z.infer<typeof elementSchema>;
 export type LayoutId = (typeof layoutIds)[number];

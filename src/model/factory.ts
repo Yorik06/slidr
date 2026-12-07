@@ -5,6 +5,7 @@ import {
   SLIDE_WIDTH,
   type Deck,
   type ImageElement,
+  type VideoElement,
   type LayoutId,
   type ShapeElement,
   type ShapeKind,
@@ -64,11 +65,15 @@ export function createImage(assetId: string, rect: { x: number; y: number; w: nu
   return { id: newId("i"), type: "image", assetId, rotation: 0, ...rect, fit: "contain", opacity: 1 };
 }
 
-/** Fit an image of the given pixel size inside the slide, centered, at most 70% of the slide. */
-export function fitImageRect(width: number, height: number): { x: number; y: number; w: number; h: number } {
-  const maxW = SLIDE_WIDTH * 0.7;
-  const maxH = SLIDE_HEIGHT * 0.7;
-  const scale = Math.min(maxW / Math.max(width, 1), maxH / Math.max(height, 1), 1);
+export function createVideo(assetId: string, posterAssetId: string, rect: { x: number; y: number; w: number; h: number }): VideoElement {
+  return { id: newId("v"), type: "video", assetId, posterAssetId, rotation: 0, ...rect, fit: "contain", muted: false, loop: false, advanceOnEnd: false };
+}
+
+/** Fit media of the given pixel size inside the slide, centered, at most `max` of the slide. */
+export function fitImageRect(width: number, height: number, max = 0.7): { x: number; y: number; w: number; h: number } {
+  const maxW = SLIDE_WIDTH * max;
+  const maxH = SLIDE_HEIGHT * max;
+  const scale = Math.min(maxW / Math.max(width, 1), maxH / Math.max(height, 1), max >= 1 ? Infinity : 1);
   const w = Math.max(40, Math.round(width * scale));
   const h = Math.max(40, Math.round(height * scale));
   return { x: Math.round((SLIDE_WIDTH - w) / 2), y: Math.round((SLIDE_HEIGHT - h) / 2), w, h };
@@ -122,6 +127,7 @@ export function createSlide(layout: LayoutId): Slide {
     elements: layoutElements(layout),
     notes: "",
     transition: { type: "fade", durationMs: 400 },
+    autoAdvanceMs: null,
   };
 }
 
@@ -135,5 +141,6 @@ export function createDeck(title = "Untitled deck", themeId: ThemeId = "paper", 
     size: { width: SLIDE_WIDTH, height: SLIDE_HEIGHT },
     slides: [createSlide("title")],
     assets: {},
+    loop: false,
   };
 }

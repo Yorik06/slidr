@@ -35,7 +35,9 @@ export function Audience() {
   return (
     <div className="present-root" data-testid="audience">
       {deck ? (
-        <SlideStage deck={deck} index={Math.min(pos.index, deck.slides.length - 1)} black={pos.black} onClick={() => ch.current?.send({ type: "nav", action: "next" })} />
+        <SlideStage deck={deck} index={Math.min(pos.index, deck.slides.length - 1)} black={pos.black} onClick={() => ch.current?.send({ type: "nav", action: "next" })}
+          onMediaEnded={(el) => el.advanceOnEnd && ch.current?.send({ type: "nav", action: "next" })}
+        />
       ) : (
         <div className="stage-waiting">Waiting for presenter…</div>
       )}

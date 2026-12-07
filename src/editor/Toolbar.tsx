@@ -3,7 +3,8 @@ import { THEME_LIST } from "../model/themes";
 import type { ShapeKind, ThemeId } from "../model/schema";
 import { useEditor } from "../state/store";
 import { addShape, addTextBox } from "./actions";
-import { pickImageFile } from "../io/images";
+import { pickImageFile, pickVideoFile } from "../io/images";
+import { pickMediaSlideshow } from "./mediaSlideshow";
 
 const SHAPES: ReadonlyArray<{ kind: ShapeKind; label: string }> = [
   { kind: "rect", label: "Rectangle" },
@@ -50,6 +51,12 @@ export function Toolbar({ left, right }: { left?: ReactNode; right?: ReactNode }
         </select>
         <button onClick={() => pickImageFile()} title="Insert image">
           🖼 Image
+        </button>
+        <button onClick={pickVideoFile} title="Insert video">
+          🎬 Video
+        </button>
+        <button onClick={() => void pickMediaSlideshow()} title="Make full-screen, auto-advancing slides from photos and videos" data-testid="media-slideshow">
+          🎞 Slideshow…
         </button>
       </div>
       <div className="tb-group">
