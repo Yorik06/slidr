@@ -1,167 +1,81 @@
 {
-  "assets": {},
+  "createdAt": "2026-11-20T18:00:00.000Z",
   "format": "slidr",
-  "loop": false,
-  "meta": {
-    "createdAt": "2026-12-01T09:00:00.000Z",
-    "title": "Example deck",
-    "updatedAt": "2026-12-01T09:00:00.000Z"
-  },
-  "size": {
-    "height": 1080,
-    "width": 1920
-  },
-  "slides": [
+  "items": [
     {
-      "autoAdvanceMs": null,
-      "background": null,
-      "elements": [
-        {
-          "h": 220,
-          "id": "t270d3k6c2u70",
-          "role": "title",
-          "rotation": 0,
-          "style": {
-            "align": "center",
-            "bold": true,
-            "color": null,
-            "fontFamily": null,
-            "fontSize": 120,
-            "italic": false,
-            "lineHeight": 1.1,
-            "underline": false,
-            "valign": "bottom"
-          },
-          "text": "Hello, Slidr",
-          "type": "text",
-          "w": 1680,
-          "x": 120,
-          "y": 340
-        },
-        {
-          "h": 120,
-          "id": "t0l3u0o142v4h",
-          "role": "subtitle",
-          "rotation": 0,
-          "style": {
-            "align": "center",
-            "bold": false,
-            "color": null,
-            "fontFamily": null,
-            "fontSize": 48,
-            "italic": false,
-            "lineHeight": 1.25,
-            "underline": false,
-            "valign": "top"
-          },
-          "text": "Subtitle",
-          "type": "text",
-          "w": 1680,
-          "x": 120,
-          "y": 600
-        }
-      ],
-      "id": "sl143m2q1z0i1o",
-      "layout": "title",
-      "notes": "Welcome everyone.",
-      "transition": {
-        "durationMs": 400,
-        "type": "fade"
+      "caption": "Alfama at sunrise",
+      "durationMs": null,
+      "fit": null,
+      "id": "a1",
+      "imageDurationMs": null,
+      "kind": "image",
+      "modifiedAt": "2026-11-14T09:12:00.000Z",
+      "name": "IMG_0012.HEIC",
+      "size": 2481220,
+      "src": {
+        "path": "photos/IMG_0012.HEIC"
+      },
+      "video": {
+        "mode": "full",
+        "muted": false,
+        "seconds": 10
       }
     },
     {
-      "autoAdvanceMs": 8000,
-      "background": null,
-      "elements": [
-        {
-          "h": 160,
-          "id": "t684770352m1q",
-          "role": "title",
-          "rotation": 0,
-          "style": {
-            "align": "left",
-            "bold": true,
-            "color": null,
-            "fontFamily": null,
-            "fontSize": 96,
-            "italic": false,
-            "lineHeight": 1.1,
-            "underline": false,
-            "valign": "bottom"
-          },
-          "text": "Slide title",
-          "type": "text",
-          "w": 1680,
-          "x": 120,
-          "y": 80
-        },
-        {
-          "h": 700,
-          "id": "t32335a72141m",
-          "role": "body",
-          "rotation": 0,
-          "style": {
-            "align": "left",
-            "bold": false,
-            "color": null,
-            "fontFamily": null,
-            "fontSize": 44,
-            "italic": false,
-            "lineHeight": 1.4,
-            "underline": false,
-            "valign": "top"
-          },
-          "text": "• First point\n• Second point\n• Third point",
-          "type": "text",
-          "w": 1680,
-          "x": 120,
-          "y": 290
-        },
-        {
-          "fill": null,
-          "h": 240,
-          "id": "s59184w1a6j0o",
-          "rotation": 0,
-          "shape": "ellipse",
-          "stroke": "transparent",
-          "strokeWidth": 0,
-          "type": "shape",
-          "w": 240,
-          "x": 1500,
-          "y": 700
-        },
-        {
-          "h": 80,
-          "id": "t2q3d1r6q5o29",
-          "role": "caption",
-          "rotation": 0,
-          "style": {
-            "align": "left",
-            "bold": false,
-            "color": "#ffcc00",
-            "fontFamily": null,
-            "fontSize": 32,
-            "italic": true,
-            "lineHeight": 1.3,
-            "underline": false,
-            "valign": "top"
-          },
-          "text": "A caption",
-          "type": "text",
-          "w": 800,
-          "x": 120,
-          "y": 960
-        }
-      ],
-      "id": "sl191j5h4p076t",
-      "layout": "titleContent",
-      "notes": "",
-      "transition": {
-        "durationMs": 500,
-        "type": "slide"
+      "caption": "",
+      "durationMs": null,
+      "fit": "fill",
+      "id": "a2",
+      "imageDurationMs": 8000,
+      "kind": "image",
+      "modifiedAt": "2026-11-14T11:40:00.000Z",
+      "name": "tram.jpg",
+      "size": 1120004,
+      "src": {
+        "path": "photos/tram.jpg"
+      },
+      "video": {
+        "mode": "full",
+        "muted": false,
+        "seconds": 10
+      }
+    },
+    {
+      "caption": "",
+      "durationMs": 21400,
+      "fit": null,
+      "id": "a3",
+      "imageDurationMs": null,
+      "kind": "video",
+      "modifiedAt": "2026-11-15T17:03:00.000Z",
+      "name": "river.mov",
+      "size": 48210330,
+      "src": {
+        "path": "clips/river.mov"
+      },
+      "video": {
+        "mode": "first",
+        "muted": true,
+        "seconds": 8
       }
     }
   ],
-  "themeId": "midnight",
-  "version": 1
+  "name": "Lisbon weekend",
+  "settings": {
+    "exportResolution": "1080p",
+    "fit": "blur",
+    "imageDurationMs": 5000,
+    "kenBurns": true,
+    "loop": true,
+    "music": {
+      "path": "music/fado.m4a"
+    },
+    "musicVolume": 0.6,
+    "showCaptions": true,
+    "shuffle": false,
+    "transition": "crossfade",
+    "transitionMs": 900
+  },
+  "updatedAt": "2026-11-20T18:00:00.000Z",
+  "version": 2
 }

@@ -1,120 +1,106 @@
 import { describe, expect, it } from "vitest";
-import { produce } from "immer";
-import { createDeck, createImage, createShape, createVideo } from "./factory";
-import { addElement, addSlide } from "./ops";
-import { FormatError, baseName, ensureExtension, parseDeck, serializeDeck, suggestedFileName } from "./format";
-import { layoutIds } from "./schema";
+import { FormatError, parseProject, rebaseProject, serializeProject, suggestedFileName } from "./format";
+import { createProject, itemDurationMs, kindFromName, totalDurationMs, type MediaItem, type Project } from "./project";
 
-function richDeck() {
-  return produce(createDeck("Quarterly review", "ocean", new Date("2026-01-02T03:04:05Z")), (d) => {
-    for (const l of layoutIds) addSlide(d, l);
-    d.assets.a1 = { name: "logo.png", mime: "image/png", data: "iVBORw0KGgo=" };
-    addElement(d, d.slides[0]!.id, createImage("a1", { x: 10, y: 20, w: 300, h: 200 }));
-    addElement(d, d.slides[1]!.id, createShape("arrow"));
-    d.slides[1]!.notes = "Speaker notes\nwith two lines";
-    d.slides[2]!.transition = { type: "slide", durationMs: 650 };
-    d.assets.v1 = { name: "clip.mp4", mime: "video/mp4", data: "AAAAIGZ0eXA=" };
-    d.assets.p1 = { name: "clip.mp4.poster.jpg", mime: "image/jpeg", data: "/9j/4AAQ" };
-    const vid = createVideo("v1", "p1", { x: 0, y: 0, w: 1920, h: 1080 });
-    vid.advanceOnEnd = true;
-    addElement(d, d.slides[3]!.id, vid);
-    d.slides[4]!.autoAdvanceMs = 5000;
-    d.loop = true;
-    d.github = { owner: "me", repo: "talks", branch: "main", path: "decks/q.slidr" };
-  });
+function item(over: Partial<MediaItem> = {}): MediaItem {
+  return {
+    id: over.id ?? "i1",
+    kind: "image",
+    src: { path: "photos/a.jpg" },
+    name: "a.jpg",
+    size: 1234,
+    modifiedAt: "2026-05-01T10:00:00.000Z",
+    durationMs: null,
+    imageDurationMs: null,
+    video: { mode: "full", seconds: 10, muted: false },
+    fit: null,
+    caption: "",
+    ...over,
+  };
 }
 
-describe(".slidr format", () => {
-  it("round-trips every feature losslessly", () => {
-    const deck = richDeck();
-    const text = serializeDeck(deck);
-    expect(parseDeck(text)).toEqual(deck);
+function sample(): Project {
+  const p = createProject("Summer", new Date("2026-06-01T00:00:00Z"));
+  p.items = [
+    item(),
+    item({ id: "i2", kind: "video", src: { path: "clips/b.mov" }, name: "b.mov", durationMs: 12_500, video: { mode: "first", seconds: 5, muted: true }, fit: "fill", caption: "Beach" }),
+    item({ id: "i3", src: { path: "/Volumes/Card/c.heic" }, name: "c.heic", imageDurationMs: 8000 }),
+  ];
+  p.settings.music = { path: "music/song.m4a" };
+  p.github = { owner: "me", repo: "shows", branch: "main", path: "summer/summer.slidr" };
+  return p;
+}
+
+describe(".slidr project format", () => {
+  it("round-trips", () => {
+    const p = sample();
+    expect(parseProject(serializeProject(p))).toEqual(p);
   });
 
-  it("serializes deterministically with sorted keys", () => {
-    const deck = richDeck();
-    const reordered = { ...deck, slides: deck.slides, meta: { updatedAt: deck.meta.updatedAt, title: deck.meta.title, createdAt: deck.meta.createdAt } };
-    expect(serializeDeck(reordered)).toBe(serializeDeck(deck));
-    const text = serializeDeck(deck);
-    expect(text.indexOf('"assets"')).toBeLessThan(text.indexOf('"format"'));
-    expect(text.endsWith("\n")).toBe(true);
+  it("is deterministic", () => {
+    const p = sample();
+    const shuffledKeys = { ...p, settings: { ...p.settings }, items: p.items };
+    expect(serializeProject(shuffledKeys)).toBe(serializeProject(p));
   });
 
-  it("rejects broken JSON", () => {
-    expect(() => parseDeck("{nope")).toThrow(FormatError);
+  it("rejects old slide decks with a clear message", () => {
+    expect(() => parseProject(JSON.stringify({ format: "slidr", version: 1, slides: [] }))).toThrow(/old Slidr presentation editor/);
   });
 
-  it("rejects non-Slidr JSON", () => {
-    expect(() => parseDeck(JSON.stringify({ hello: 1 }))).toThrow(/Not a Slidr file/);
+  it("rejects newer versions, broken JSON and other files", () => {
+    expect(() => parseProject(JSON.stringify({ ...sample(), version: 9 }))).toThrow(/newer version/);
+    expect(() => parseProject("{")).toThrow(FormatError);
+    expect(() => parseProject("{}")).toThrow(/Not a Slidr file/);
   });
 
-  it("rejects files from a newer version", () => {
-    const raw = JSON.parse(serializeDeck(createDeck())) as Record<string, unknown>;
-    raw.version = 99;
-    expect(() => parseDeck(JSON.stringify(raw))).toThrow(/newer version/);
+  it("points at the invalid field", () => {
+    const raw = JSON.parse(serializeProject(sample())) as { items: Array<{ video: { mode: string } }> };
+    raw.items[1]!.video.mode = "sometimes";
+    expect(() => parseProject(JSON.stringify(raw))).toThrow(/items\.1\.video\.mode/);
   });
 
-  it("reports the path of schema errors", () => {
-    const raw = JSON.parse(serializeDeck(createDeck())) as { slides: Array<{ transition: { type: string } }> };
-    raw.slides[0]!.transition.type = "spin";
-    expect(() => parseDeck(JSON.stringify(raw))).toThrow(/slides\.0\.transition\.type/);
+  it("rejects duplicate item ids", () => {
+    const p = sample();
+    p.items[1]!.id = "i1";
+    expect(() => parseProject(serializeProject(p))).toThrow(/duplicate item id/);
   });
 
-  it("rejects an empty slide list", () => {
-    const raw = JSON.parse(serializeDeck(createDeck())) as { slides: unknown[] };
-    raw.slides = [];
-    expect(() => parseDeck(JSON.stringify(raw))).toThrow(FormatError);
-  });
-
-  it("rejects images that reference missing assets", () => {
-    const deck = produce(createDeck(), (d) => {
-      addElement(d, d.slides[0]!.id, createImage("ghost", { x: 0, y: 0, w: 10, h: 10 }));
-    });
-    expect(() => parseDeck(serializeDeck(deck))).toThrow(/missing asset/);
-  });
-
-  it("rejects videos whose poster asset is missing", () => {
-    const deck = produce(createDeck(), (d) => {
-      d.assets.v = { name: "a.mp4", mime: "video/mp4", data: "AA==" };
-      addElement(d, d.slides[0]!.id, createVideo("v", "nope", { x: 0, y: 0, w: 10, h: 10 }));
-    });
-    expect(() => parseDeck(serializeDeck(deck))).toThrow(/missing asset "nope"/);
-  });
-
-  it("rejects non-media assets", () => {
-    const raw = JSON.parse(serializeDeck(createDeck())) as { assets: Record<string, unknown> };
-    raw.assets.x = { name: "a.exe", mime: "application/octet-stream", data: "AA==" };
-    expect(() => parseDeck(JSON.stringify(raw))).toThrow(FormatError);
-  });
-
-  it("allows empty image placeholders", () => {
-    const deck = produce(createDeck(), (d) => {
-      addSlide(d, "imageCaption");
-    });
-    expect(() => parseDeck(serializeDeck(deck))).not.toThrow();
-  });
-
-  it("strips unknown fields", () => {
-    const raw = JSON.parse(serializeDeck(createDeck())) as Record<string, unknown>;
-    raw.somethingElse = true;
-    expect(parseDeck(JSON.stringify(raw))).not.toHaveProperty("somethingElse");
-  });
-
-  it("parses the documented example file", async () => {
+  it("parses the documented example", async () => {
     const { readFileSync } = await import("node:fs");
     const { join } = await import("node:path");
     const text = readFileSync(join(process.cwd(), "docs/example.slidr"), "utf8");
-    const deck = parseDeck(text);
-    expect(deck.slides.length).toBeGreaterThan(1);
-    expect(serializeDeck(deck)).toBe(text);
+    expect(serializeProject(parseProject(text))).toBe(text);
   });
 
-  it("handles file names", () => {
-    expect(baseName("/a/b/talk.slidr")).toBe("talk.slidr");
-    expect(baseName("C:\\x\\talk.slidr")).toBe("talk.slidr");
-    expect(ensureExtension("/a/talk")).toBe("/a/talk.slidr");
-    expect(ensureExtension("/a/talk.SLIDR")).toBe("/a/talk.SLIDR");
-    expect(suggestedFileName('Q1: "plan"/v2')).toBe("Q1 planv2.slidr");
-    expect(suggestedFileName("   ")).toBe("Untitled deck.slidr");
+  it("rebases references when saved somewhere else", () => {
+    const p = sample();
+    const moved = rebaseProject(p, "/Users/me/Shows/summer.slidr", "/Users/me/Archive/2026/summer.slidr");
+    expect(moved.items[0]!.src.path).toBe("../../Shows/photos/a.jpg");
+    expect(moved.items[2]!.src.path).toBe("/Volumes/Card/c.heic");
+    expect(moved.settings.music?.path).toBe("../../Shows/music/song.m4a");
+  });
+
+  it("makes absolute paths of a new show relative on first save", () => {
+    const p = createProject();
+    p.items = [item({ src: { path: "/Users/me/Pictures/Trip/a.jpg" } })];
+    expect(rebaseProject(p, null, "/Users/me/Pictures/trip.slidr").items[0]!.src.path).toBe("Trip/a.jpg");
+  });
+
+  it("computes durations", () => {
+    const p = sample();
+    expect(itemDurationMs(p.items[0]!, p.settings)).toBe(5000);
+    expect(itemDurationMs(p.items[1]!, p.settings)).toBe(5000);
+    expect(itemDurationMs(p.items[2]!, p.settings)).toBe(8000);
+    expect(totalDurationMs(p)).toBe(18_000);
+    const loop = item({ kind: "video", durationMs: 3000, video: { mode: "loop", seconds: 20, muted: false } });
+    expect(itemDurationMs(loop, p.settings)).toBe(20_000);
+    expect(itemDurationMs(item({ kind: "video", durationMs: null }), p.settings)).toBeNull();
+  });
+
+  it("classifies files", () => {
+    expect(kindFromName("IMG_1.HEIC")).toBe("image");
+    expect(kindFromName("clip.MOV")).toBe("video");
+    expect(kindFromName("song.mp3")).toBeNull();
+    expect(suggestedFileName("Trip: Day/1")).toBe("Trip Day1.slidr");
   });
 });

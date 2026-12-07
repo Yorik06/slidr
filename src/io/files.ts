@@ -1,50 +1,49 @@
 /**
  * Document lifecycle: new, open, save, save as, recent files, autosave and crash recovery.
  */
-import { createDeck } from "../model/factory";
-import { FILE_EXTENSION, baseName, ensureExtension, parseDeck, serializeDeck, suggestedFileName } from "../model/format";
-import type { Deck } from "../model/schema";
+import { FILE_EXTENSION, baseName, ensureExtension, parseProject, rebaseProject, serializeProject, suggestedFileName } from "../model/format";
+import { createProject, type Project } from "../model/project";
 import { isTauri } from "../platform";
-import { selectIsDirty, useEditor } from "../state/store";
+import { selectIsDirty, useApp } from "../state/store";
 import { setStatus, timeNow } from "../state/status";
 import { confirmDialog, errorDialog, pickOpenPath, pickSavePath } from "./dialogs";
 import { downloadBlob, fileExists, readTextFile, removeFile, writeTextFile } from "./fs";
 import { addRecentFile, getSetting, removeRecentFile } from "./settings";
 
-const FILTERS = [{ name: "Slidr deck", extensions: [FILE_EXTENSION] }];
+const FILTERS = [{ name: "Slidr show", extensions: [FILE_EXTENSION] }];
 const AUTOSAVE_DELAY_MS = 2500;
 
 export function displayName(): string {
-  const { filePath, deck } = useEditor.getState();
-  return filePath ? baseName(filePath) : deck.meta.title || "Untitled deck";
+  const { filePath, project } = useApp.getState();
+  return filePath ? baseName(filePath) : project.name || "Untitled show";
 }
 
 /** Ask before throwing away unsaved changes. Returns true if it is OK to continue. */
 export async function confirmDiscard(action: string): Promise<boolean> {
-  const st = useEditor.getState();
+  const st = useApp.getState();
   if (!selectIsDirty(st)) return true;
   if (st.filePath) {
-    // Saved decks are simply saved first.
-    return saveDeck();
+    // Saved projects are simply saved first.
+    return saveProject();
   }
   return confirmDialog(`"${displayName()}" has unsaved changes. Discard them and ${action}?`, { okLabel: "Discard", cancelLabel: "Cancel" });
 }
 
-export async function newDeck(): Promise<void> {
-  if (!(await confirmDiscard("create a new deck"))) return;
-  useEditor.getState().loadDeck(createDeck(), null);
+export async function newShow(): Promise<void> {
+  if (!(await confirmDiscard("create a new show"))) return;
+  useApp.getState().loadProject(createProject(), null);
   await clearRecovery();
-  setStatus("New deck");
+  setStatus("New project");
 }
 
-export function loadFromText(text: string, path: string | null): Deck {
-  const deck = parseDeck(text);
-  useEditor.getState().loadDeck(deck, path);
-  return deck;
+export function loadFromText(text: string, path: string | null): Project {
+  const project = parseProject(text);
+  useApp.getState().loadProject(project, path);
+  return project;
 }
 
-export async function openDeckAt(path: string): Promise<void> {
-  if (!(await confirmDiscard("open another deck"))) return;
+export async function openProjectAt(path: string): Promise<void> {
+  if (!(await confirmDiscard("open another show"))) return;
   try {
     loadFromText(await readTextFile(path), path);
     await addRecentFile(path);
@@ -65,13 +64,13 @@ function pickBrowserFile(): Promise<File | null> {
   });
 }
 
-export async function openDeck(): Promise<void> {
+export async function openProject(): Promise<void> {
   if (isTauri) {
     const path = await pickOpenPath(FILTERS);
-    if (path) await openDeckAt(path);
+    if (path) await openProjectAt(path);
     return;
   }
-  if (!(await confirmDiscard("open another deck"))) return;
+  if (!(await confirmDiscard("open another show"))) return;
   const file = await pickBrowserFile();
   if (!file) return;
   try {
@@ -82,43 +81,47 @@ export async function openDeck(): Promise<void> {
   }
 }
 
-async function writeDeck(path: string, deck: Deck): Promise<void> {
-  await writeTextFile(path, serializeDeck(deck));
+async function writeProject(path: string, project: Project): Promise<void> {
+  await writeTextFile(path, serializeProject(project));
 }
 
-export async function saveDeckAs(): Promise<boolean> {
-  const { deck } = useEditor.getState();
+export async function saveProjectAs(): Promise<boolean> {
+  const { project } = useApp.getState();
   if (!isTauri) {
-    downloadBlob(suggestedFileName(deck.meta.title), new Blob([serializeDeck(deck)], { type: "application/json" }));
-    useEditor.getState().markSaved(suggestedFileName(deck.meta.title), deck);
+    downloadBlob(suggestedFileName(project.name), new Blob([serializeProject(project)], { type: "application/json" }));
+    useApp.getState().markSaved(suggestedFileName(project.name), project);
     return true;
   }
-  const picked = await pickSavePath(suggestedFileName(deck.meta.title), FILTERS);
+  const picked = await pickSavePath(suggestedFileName(project.name), FILTERS);
   if (!picked) return false;
   const path = ensureExtension(picked);
+  // Media paths are stored relative to the project file, so re-point them for the new location.
+  const oldPath = useApp.getState().filePath;
+  const rebased = rebaseProject(project, oldPath, path);
   try {
-    await writeDeck(path, deck);
+    await writeProject(path, rebased);
   } catch (e) {
     await errorDialog(String(e));
     return false;
   }
-  useEditor.getState().markSaved(path, deck);
+  if (rebased === project || JSON.stringify(rebased) === JSON.stringify(project)) useApp.getState().markSaved(path, project);
+  else useApp.getState().loadProject(rebased, path);
   await addRecentFile(path);
   await clearRecovery();
   setStatus(`Saved ${timeNow()}`);
   return true;
 }
 
-export async function saveDeck(): Promise<boolean> {
-  const { filePath, deck } = useEditor.getState();
-  if (!filePath || !isTauri) return saveDeckAs();
+export async function saveProject(): Promise<boolean> {
+  const { filePath, project } = useApp.getState();
+  if (!filePath || !isTauri) return saveProjectAs();
   try {
-    await writeDeck(filePath, deck);
+    await writeProject(filePath, project);
   } catch (e) {
     await errorDialog(String(e));
     return false;
   }
-  useEditor.getState().markSaved(filePath, deck);
+  useApp.getState().markSaved(filePath, project);
   await clearRecovery();
   setStatus(`Saved ${timeNow()}`);
   return true;
@@ -137,8 +140,8 @@ async function clearRecovery(): Promise<void> {
 }
 
 /**
- * Autosave after a short pause in editing. Decks with a file are saved in place (if the
- * "Autosave" setting is on); unsaved decks go to a recovery file in the app data folder.
+ * Autosave after a short pause in editing. Projects with a file are saved in place (if the
+ * "Autosave" setting is on); unsaved projects go to a recovery file in the app data folder.
  */
 export function startAutosave(): () => void {
   if (!isTauri) return () => undefined;
@@ -146,18 +149,18 @@ export function startAutosave(): () => void {
   let running = false;
   const run = async () => {
     if (running) return;
-    const st = useEditor.getState();
-    if (!selectIsDirty(st) || st.mode !== "edit") return;
+    const st = useApp.getState();
+    if (!selectIsDirty(st) || st.mode !== "library") return;
     running = true;
-    const deck = st.deck;
+    const project = st.project;
     try {
       if (st.filePath && (await getSetting("autosave"))) {
-        await writeDeck(st.filePath, deck);
+        await writeProject(st.filePath, project);
         // Only mark clean if this is still the file being edited.
-        if (useEditor.getState().filePath === st.filePath) useEditor.getState().markSaved(st.filePath, deck);
+        if (useApp.getState().filePath === st.filePath) useApp.getState().markSaved(st.filePath, project);
         setStatus(`Autosaved ${timeNow()}`);
       } else {
-        await writeDeck(await recoveryPath(), deck);
+        await writeProject(await recoveryPath(), project);
         setStatus(st.filePath ? `Unsaved changes (recovery copy ${timeNow()})` : `Recovery copy saved ${timeNow()}`);
       }
     } catch (e) {
@@ -166,8 +169,8 @@ export function startAutosave(): () => void {
       running = false;
     }
   };
-  const unsub = useEditor.subscribe((s, prev) => {
-    if (s.deck === prev.deck) return;
+  const unsub = useApp.subscribe((s, prev) => {
+    if (s.project === prev.project) return;
     window.clearTimeout(timer);
     timer = window.setTimeout(() => void run(), AUTOSAVE_DELAY_MS);
   });
@@ -183,17 +186,17 @@ export async function checkRecovery(): Promise<void> {
   const path = await recoveryPath();
   if (!(await fileExists(path))) return;
   try {
-    const deck = parseDeck(await readTextFile(path));
-    const ok = await confirmDialog(`Slidr found unsaved changes to "${deck.meta.title}" from a previous session. Restore them?`, {
+    const project = parseProject(await readTextFile(path));
+    const ok = await confirmDialog(`Slidr found unsaved changes to "${project.name}" from a previous session. Restore them?`, {
       okLabel: "Restore",
       cancelLabel: "Discard",
     });
     if (ok) {
-      // Loaded as an unsaved deck so the user chooses where to save it.
-      const st = useEditor.getState();
-      st.loadDeck(deck, null);
-      useEditor.setState({ savedDeck: createDeck() });
-      setStatus("Restored unsaved deck. Save it to keep it.");
+      // Loaded as an unsaved project so the user chooses where to save it.
+      const st = useApp.getState();
+      st.loadProject(project, null);
+      useApp.setState({ savedProject: createProject() });
+      setStatus("Restored unsaved project. Save it to keep it.");
     } else {
       await removeFile(path);
     }
@@ -206,7 +209,7 @@ export async function checkRecovery(): Promise<void> {
 export function startTitleSync(): () => void {
   let last = "";
   const apply = () => {
-    const st = useEditor.getState();
+    const st = useApp.getState();
     const title = `${displayName()}${selectIsDirty(st) ? " •" : ""} — Slidr`;
     if (title === last) return;
     last = title;
@@ -216,14 +219,14 @@ export function startTitleSync(): () => void {
     }
   };
   apply();
-  return useEditor.subscribe(apply);
+  return useApp.subscribe(apply);
 }
 
 /** Save or confirm before the main window closes. */
 export async function installCloseGuard(): Promise<() => void> {
   if (!isTauri) {
     const handler = (e: BeforeUnloadEvent) => {
-      if (selectIsDirty(useEditor.getState())) e.preventDefault();
+      if (selectIsDirty(useApp.getState())) e.preventDefault();
     };
     window.addEventListener("beforeunload", handler);
     return () => window.removeEventListener("beforeunload", handler);

@@ -1,13 +1,11 @@
 /**
- * The `.slidr` file format: UTF-8 JSON, documented in docs/FORMAT.md.
- *
- * Loading goes: JSON.parse → version check → migrations → schema validation.
- * Saving is deterministic (stable key order) so diffs in Git stay small.
+ * `.slidr` project files: UTF-8 JSON documented in docs/FORMAT.md.
+ * Loading: JSON.parse → version check → schema validation. Saving: stable key order.
  */
-import { CURRENT_VERSION, deckSchema, type Deck } from "./schema";
+import { PROJECT_VERSION, projectSchema, type Project } from "./project";
+import { dirname, resolvePath, storePath } from "./paths";
 
 export const FILE_EXTENSION = "slidr";
-export const MIME_TYPE = "application/x-slidr+json";
 
 export class FormatError extends Error {
   constructor(message: string) {
@@ -16,64 +14,36 @@ export class FormatError extends Error {
   }
 }
 
-type RawDeck = Record<string, unknown> & { version: number };
-
-/**
- * Migrations from version N to N+1. Version 1 is the first released format, so the table is
- * empty; when the format changes, bump CURRENT_VERSION and add `[1]: (raw) => upgraded`.
- */
-export const MIGRATIONS: Readonly<Record<number, (raw: RawDeck) => RawDeck>> = {};
-
 function isObject(v: unknown): v is Record<string, unknown> {
   return typeof v === "object" && v !== null && !Array.isArray(v);
 }
 
-export function migrate(raw: RawDeck): RawDeck {
-  let cur = raw;
-  while (cur.version < CURRENT_VERSION) {
-    const step = MIGRATIONS[cur.version];
-    if (!step) throw new FormatError(`Unsupported file version ${cur.version}.`);
-    cur = step(cur);
-  }
-  return cur;
-}
-
-/** Parse and validate a `.slidr` document. Throws FormatError with a readable message. */
-export function parseDeck(text: string): Deck {
+export function parseProject(text: string): Project {
   let data: unknown;
   try {
     data = JSON.parse(text);
   } catch (e) {
     throw new FormatError(`Not a valid Slidr file: ${(e as Error).message}`);
   }
-  if (!isObject(data) || data.format !== "slidr") throw new FormatError("Not a Slidr file (missing \"format\": \"slidr\").");
-  const version = data.version;
-  if (typeof version !== "number" || !Number.isInteger(version) || version < 1) throw new FormatError("Invalid or missing file version.");
-  if (version > CURRENT_VERSION) {
-    throw new FormatError(`This deck was made with a newer version of Slidr (format v${version}). Please update Slidr.`);
-  }
-  const migrated = migrate(data as RawDeck);
-  const result = deckSchema.safeParse(migrated);
-  if (!result.success) {
-    const issue = result.error.issues[0];
+  if (!isObject(data) || data.format !== "slidr") throw new FormatError('Not a Slidr file (missing "format": "slidr").');
+  const v = data.version;
+  if (v === 1) throw new FormatError("This file is a slide deck from the old Slidr presentation editor, which this version no longer opens.");
+  if (typeof v !== "number" || !Number.isInteger(v)) throw new FormatError("Invalid or missing file version.");
+  if (v > PROJECT_VERSION) throw new FormatError(`This show was made with a newer version of Slidr (format v${v}). Please update Slidr.`);
+  const r = projectSchema.safeParse(data);
+  if (!r.success) {
+    const issue = r.error.issues[0];
     const where = issue?.path.length ? issue.path.join(".") : "document";
     throw new FormatError(`Invalid Slidr file at ${where}: ${issue?.message ?? "unknown error"}`);
   }
-  const deck = result.data;
-  for (const slide of deck.slides) {
-    for (const el of slide.elements) {
-      const refs = el.type === "image" ? [el.assetId] : el.type === "video" ? [el.assetId, el.posterAssetId] : [];
-      for (const ref of refs) {
-        if (ref && !(ref in deck.assets)) {
-          throw new FormatError(`Invalid Slidr file: ${el.type} ${el.id} references missing asset "${ref}".`);
-        }
-      }
-    }
+  const ids = new Set<string>();
+  for (const it of r.data.items) {
+    if (ids.has(it.id)) throw new FormatError(`Invalid Slidr file: duplicate item id "${it.id}".`);
+    ids.add(it.id);
   }
-  return deck;
+  return r.data;
 }
 
-/** Recursively sort object keys so output is stable regardless of edit order. */
 function canonical(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(canonical);
   if (isObject(value)) {
@@ -87,21 +57,32 @@ function canonical(value: unknown): unknown {
   return value;
 }
 
-export function serializeDeck(deck: Deck): string {
-  return JSON.stringify(canonical(deck), null, 2) + "\n";
+export function serializeProject(p: Project): string {
+  return JSON.stringify(canonical(p), null, 2) + "\n";
 }
 
-/** File name (without folders) for a path on any OS. */
-export function baseName(path: string): string {
-  return path.split(/[\\/]/).pop() ?? path;
+/**
+ * Rewrite every media reference for a project saved at `newFile`, given where the files
+ * actually are now (resolved against the old location). Paths become relative when possible.
+ */
+export function rebaseProject(p: Project, oldFile: string | null, newFile: string): Project {
+  const oldDir = oldFile ? dirname(oldFile) : null;
+  const newDir = dirname(newFile);
+  const move = (ref: string) => storePath(newDir, resolvePath(oldDir, ref));
+  return {
+    ...p,
+    items: p.items.map((i) => ({ ...i, src: { path: move(i.src.path) } })),
+    settings: { ...p.settings, music: p.settings.music ? { path: move(p.settings.music.path) } : null },
+  };
 }
 
 export function ensureExtension(path: string): string {
   return path.toLowerCase().endsWith(`.${FILE_EXTENSION}`) ? path : `${path}.${FILE_EXTENSION}`;
 }
 
-/** Safe file name from a deck title. */
-export function suggestedFileName(title: string): string {
-  const clean = title.replace(/[\\/:*?"<>|\u0000-\u001f]/g, "").trim().slice(0, 80);
-  return `${clean || "Untitled deck"}.${FILE_EXTENSION}`;
+export function suggestedFileName(name: string): string {
+  const clean = name.replace(/[\\/:*?"<>|\u0000-\u001f]/g, "").trim().slice(0, 80);
+  return `${clean || "Untitled show"}.${FILE_EXTENSION}`;
 }
+
+export { basename as baseName } from "./paths";
