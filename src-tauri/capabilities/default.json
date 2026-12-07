@@ -2,7 +2,10 @@
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
   "description": "Permissions for Slidr windows",
-  "windows": ["main", "audience"],
+  "windows": [
+    "main",
+    "player"
+  ],
   "permissions": [
     "core:default",
     "core:window:allow-set-fullscreen",

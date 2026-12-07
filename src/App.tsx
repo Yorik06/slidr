@@ -3,7 +3,8 @@ import { installShortcutListener, registerCommand } from "./commands";
 import { useApp } from "./state/store";
 import { checkRecovery, installCloseGuard, newShow, openProject, saveProject, saveProjectAs, startAutosave, startTitleSync } from "./io/files";
 import { installAppMenu } from "./menu/appMenu";
-import { totalDurationMs } from "./model/project";
+import { Library } from "./library/Library";
+import { addMediaDialog, relinkMissing, removeSelected, startMissingWatch } from "./library/actions";
 
 function isTextField(el: Element | null): boolean {
   return el instanceof HTMLElement && (el.isContentEditable || el.tagName === "INPUT" || el.tagName === "TEXTAREA");
@@ -41,6 +42,9 @@ function useCoreCommands() {
       registerCommand("open", openProject),
       registerCommand("save", async () => void (await saveProject())),
       registerCommand("saveAs", async () => void (await saveProjectAs())),
+      registerCommand("addMedia", addMediaDialog),
+      registerCommand("removeSelected", () => void (isTextField(document.activeElement) || removeSelected())),
+      registerCommand("relink", relinkMissing),
       installShortcutListener(),
     ];
     return () => offs.forEach((off) => off());
@@ -53,17 +57,10 @@ export function App() {
   useInstall(startTitleSync);
   useInstall(installCloseGuard);
   useInstall(installAppMenu);
+  useInstall(startMissingWatch);
   useInstall(async () => {
     await checkRecovery();
     return () => undefined;
   });
-  const project = useApp((s) => s.project);
-  return (
-    <main className="shell">
-      <h1>{project.name}</h1>
-      <p>
-        {project.items.length} items · {Math.round(totalDurationMs(project) / 1000)} s
-      </p>
-    </main>
-  );
+  return <Library />;
 }

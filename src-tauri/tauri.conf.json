@@ -22,20 +22,49 @@
       }
     ],
     "security": {
-      "csp": "default-src 'self' ipc: http://ipc.localhost; img-src 'self' data: blob: asset: http://asset.localhost https://avatars.githubusercontent.com; media-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost"
+      "csp": "default-src 'self' ipc: http://ipc.localhost; img-src 'self' data: blob: asset: http://asset.localhost https://avatars.githubusercontent.com; media-src 'self' data: blob: asset: http://asset.localhost; style-src 'self' 'unsafe-inline'; font-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost asset: http://asset.localhost",
+      "assetProtocol": {
+        "enable": true,
+        "scope": []
+      }
     }
   },
   "bundle": {
     "active": true,
     "targets": "all",
-    "category": "Productivity",
-    "shortDescription": "Create and present slide decks",
-    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"],
-    "fileAssociations": [
-      { "ext": ["slidr"], "name": "Slidr Deck", "description": "Slidr presentation", "role": "Editor", "mimeType": "application/x-slidr+json" }
+    "category": "Photography",
+    "shortDescription": "Photo and video slideshows",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
     ],
-    "macOS": { "signingIdentity": "-", "minimumSystemVersion": "10.15" },
-    "windows": { "nsis": { "installMode": "currentUser" } },
-    "linux": { "deb": { "depends": [] } }
+    "fileAssociations": [
+      {
+        "ext": [
+          "slidr"
+        ],
+        "name": "Slidr Show",
+        "description": "Slidr slideshow",
+        "role": "Editor",
+        "mimeType": "application/x-slidr+json"
+      }
+    ],
+    "macOS": {
+      "signingIdentity": "-",
+      "minimumSystemVersion": "10.15"
+    },
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser"
+      }
+    },
+    "linux": {
+      "deb": {
+        "depends": []
+      }
+    }
   }
 }
