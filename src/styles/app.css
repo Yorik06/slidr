@@ -172,3 +172,54 @@ input[type="color"] { width: 36px; height: 26px; border: 1px solid var(--border)
 .list li { padding: 6px 10px; border-bottom: 1px solid var(--border); cursor: pointer; display: flex; justify-content: space-between; gap: 8px; }
 .list li:last-child { border-bottom: none; }
 .list li:hover, .list li.active { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+
+/* ---- Presenting ---- */
+.present-root { position: fixed; inset: 0; background: #000; color: #fff; }
+.stage { position: relative; width: 100%; height: 100%; overflow: hidden; background: #000; cursor: pointer; }
+.stage-layer { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; animation-duration: var(--dur); animation-fill-mode: both; animation-timing-function: ease-in-out; }
+.stage-black { position: absolute; inset: 0; background: #000; }
+.stage-waiting { display: flex; height: 100%; align-items: center; justify-content: center; color: #888; font-size: 20px; }
+.present-hud { position: absolute; right: 16px; bottom: 12px; display: flex; gap: 10px; align-items: center; opacity: 0; transition: opacity 0.2s; font-size: 12px; }
+.present-root:hover .present-hud { opacity: 0.85; }
+.present-hud button { background: rgba(40, 40, 40, 0.8); border-color: #555; color: #fff; }
+
+@keyframes t-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes t-fade-out { from { opacity: 1; } to { opacity: 0; } }
+@keyframes t-slide-in-fwd { from { transform: translateX(100%); } to { transform: none; } }
+@keyframes t-slide-out-fwd { from { transform: none; } to { transform: translateX(-100%); } }
+@keyframes t-slide-in-back { from { transform: translateX(-100%); } to { transform: none; } }
+@keyframes t-slide-out-back { from { transform: none; } to { transform: translateX(100%); } }
+.t-fade-in-fwd, .t-fade-in-back { animation-name: t-fade-in; }
+.t-fade-out-fwd, .t-fade-out-back { animation-name: t-fade-out; }
+.t-slide-in-fwd { animation-name: t-slide-in-fwd; }
+.t-slide-out-fwd { animation-name: t-slide-out-fwd; }
+.t-slide-in-back { animation-name: t-slide-in-back; }
+.t-slide-out-back { animation-name: t-slide-out-back; }
+@media (prefers-reduced-motion: reduce) { .stage-layer { animation-duration: 1ms !important; } }
+
+.presenter { position: fixed; inset: 0; background: #111214; color: #eee; display: flex; flex-direction: column; padding: 16px; gap: 14px; }
+.presenter button { background: #2a2b2f; border-color: #3d3e44; color: #eee; }
+.presenter button.primary { background: var(--accent); border-color: var(--accent); }
+.presenter .muted { color: #9a9aa2; }
+.presenter-top { display: flex; align-items: center; gap: 24px; }
+.presenter-time { display: flex; gap: 8px; align-items: center; }
+.presenter-time .big { font-size: 34px; font-variant-numeric: tabular-nums; font-weight: 600; margin-right: 6px; }
+.presenter-clock { font-size: 22px; color: #bbb; font-variant-numeric: tabular-nums; }
+.presenter-actions { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+.presenter-main { flex: 1; display: flex; gap: 16px; min-height: 0; }
+.presenter-current { flex: 1; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.presenter-current .stage { flex: 1; border-radius: 8px; }
+.presenter-side { width: 380px; display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+.presenter .label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: #8a8a92; }
+.presenter-next { border-radius: 6px; }
+.presenter-end { height: 202px; display: flex; align-items: center; justify-content: center; border: 1px dashed #444; border-radius: 6px; color: #888; }
+.presenter-notes { flex: 1; overflow: auto; background: #1b1c1f; border-radius: 8px; padding: 12px; font-size: 18px; line-height: 1.5; white-space: pre-wrap; user-select: text; }
+.presenter-nav { display: flex; gap: 8px; }
+.presenter-nav button { flex: 1; min-height: 40px; font-size: 15px; }
+
+.app { height: 100%; }
+.app.drop-hover .canvas-wrap { outline: 3px dashed var(--accent); outline-offset: -8px; }
+.doc-title-input { width: 200px; font-weight: 600; border-color: transparent !important; background: transparent !important; }
+.doc-title-input:hover, .doc-title-input:focus { border-color: var(--border) !important; background: var(--panel) !important; }
+.check { display: flex; gap: 6px; align-items: center; font-size: 12px; cursor: pointer; }
+.small { font-size: 11px; margin: 0; }

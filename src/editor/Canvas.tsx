@@ -5,7 +5,8 @@ import { updateElement } from "../model/ops";
 import { SlideView } from "../render/SlideView";
 import { boxStyle, textCss } from "../render/ElementView";
 import { selectCurrentSlide, useEditor } from "../state/store";
-import { insertImageFile, pickImageFile } from "../io/images";
+import { insertMediaFile, isMediaMime, pickImageFile } from "../io/images";
+import { addMediaSlideshow } from "./mediaSlideshow";
 
 type Handle = "n" | "s" | "e" | "w" | "ne" | "nw" | "se" | "sw";
 const HANDLES: Handle[] = ["nw", "n", "ne", "e", "se", "s", "sw", "w"];
@@ -102,6 +103,18 @@ function TextEditor({ el, onDone }: { el: TextElement; onDone: (text: string) =>
       />
     </div>
   );
+}
+
+/** One file goes onto the slide; several become a slideshow. */
+async function dropFiles(files: File[]) {
+  try {
+    if (files.length === 1) await insertMediaFile(files[0]!);
+    else if (files.length > 1) {
+      await addMediaSlideshow(await Promise.all(files.map(async (f) => ({ name: f.name, mime: f.type, bytes: new Uint8Array(await f.arrayBuffer()) }))));
+    }
+  } catch (e) {
+    alert(e instanceof Error ? e.message : String(e));
+  }
 }
 
 export function Canvas() {
@@ -203,8 +216,8 @@ export function Canvas() {
       onDrop={(e) => {
         e.preventDefault();
         setDropActive(false);
-        const files = Array.from(e.dataTransfer.files).filter((f) => f.type.startsWith("image/"));
-        for (const f of files) void insertImageFile(f);
+        const files = Array.from(e.dataTransfer.files).filter((f) => isMediaMime(f.type));
+        void dropFiles(files);
       }}
     >
       <div className="canvas-stage" style={{ width, height: SLIDE_HEIGHT * scale }} data-testid="canvas">
