@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { installShortcutListener, registerCommand } from "./commands";
 import { useApp } from "./state/store";
-import { checkRecovery, installCloseGuard, newShow, openProject, saveProject, saveProjectAs, startAutosave, startTitleSync } from "./io/files";
+import { checkRecovery, installCloseGuard, installOpenFileListener, newShow, openProject, saveProject, saveProjectAs, startAutosave, startTitleSync } from "./io/files";
 import { installAppMenu } from "./menu/appMenu";
 import { Library } from "./library/Library";
 import { PlayerScreen } from "./player/PlayerScreen";
@@ -68,6 +68,7 @@ export function App() {
   useInstall(installCloseGuard);
   useInstall(installAppMenu);
   useInstall(startMissingWatch);
+  useInstall(installOpenFileListener);
   useInstall(async () => {
     await checkRecovery();
     return () => undefined;

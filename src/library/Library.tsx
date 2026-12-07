@@ -78,7 +78,7 @@ function useFileDrop(): boolean {
   return over;
 }
 
-function SortableThumb(props: { item: MediaItem; index: number; selected: boolean; missing: boolean; dimmed: boolean; url: string | null; onPick: (id: string, e: React.MouseEvent) => void; onOpen: (index: number) => void }) {
+function SortableThumb(props: { generation: number; item: MediaItem; index: number; selected: boolean; missing: boolean; dimmed: boolean; url: string | null; onPick: (id: string, e: React.MouseEvent) => void; onOpen: (index: number) => void }) {
   const settings = useApp((s) => s.project.settings);
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: props.item.id });
   return (
@@ -92,7 +92,7 @@ function SortableThumb(props: { item: MediaItem; index: number; selected: boolea
       {...listeners}
       tabIndex={-1}
     >
-      <Thumb item={props.item} index={props.index} url={props.url} settings={settings} selected={props.selected} missing={props.missing} />
+      <Thumb key={props.generation} item={props.item} index={props.index} url={props.url} settings={settings} selected={props.selected} missing={props.missing} />
     </div>
   );
 }
@@ -319,6 +319,7 @@ export function Library() {
                   {items.map((item, index) => (
                     <SortableThumb
                       key={item.id}
+                      generation={generation}
                       item={item}
                       index={index}
                       url={urls.get(item.id) ?? null}
