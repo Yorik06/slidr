@@ -155,7 +155,15 @@ fn net(e: impl std::fmt::Display) -> GhError {
 /// Upload objects GitHub doesn't have yet. Returns how many were uploaded.
 #[tauri::command]
 pub async fn lfs_upload(app: AppHandle, owner: String, repo: String, objects: Vec<LfsObject>) -> GhResult<usize> {
-    let api = Api::signed_in()?;
+    let emit = move |phase, done, total, file: &str| {
+        let _ = app.emit("lfs:progress", Progress { phase, done_bytes: done, total_bytes: total, file: file.to_string() });
+    };
+    upload(&Api::signed_in()?, &owner, &repo, &objects, std::sync::Arc::new(emit)).await
+}
+
+type OnProgress = std::sync::Arc<dyn Fn(&'static str, u64, u64, &str) + Send + Sync>;
+
+pub(crate) async fn upload(api: &Api, owner: &str, repo: &str, objects: &[LfsObject], progress: OnProgress) -> GhResult<usize> {
     if let Some(big) = objects.iter().find(|o| o.size > MAX_OBJECT) {
         return Err(GhError::new(ErrorKind::Other, format!("{} is larger than 2 GB, the Git LFS limit.", big.path)));
     }
@@ -165,7 +173,7 @@ pub async fn lfs_upload(app: AppHandle, owner: String, repo: String, objects: Ve
     let by_oid = |oid: &str| objects.iter().find(|o| o.oid == oid);
     let refs: Vec<&LfsObject> = objects.iter().collect();
     for chunk in refs.chunks(BATCH) {
-        for obj in batch(&api, &owner, &repo, "upload", chunk).await? {
+        for obj in batch(api, owner, repo, "upload", chunk).await? {
             let oid = obj.get("oid").and_then(Value::as_str).unwrap_or_default();
             let Some(local) = by_oid(oid) else { continue };
             let Some((href, headers)) = action(&obj, "upload") else {
@@ -173,14 +181,14 @@ pub async fn lfs_upload(app: AppHandle, owner: String, repo: String, objects: Ve
                 continue;
             };
             let file = tokio::fs::File::open(&local.path).await.map_err(|e| GhError::new(ErrorKind::Other, format!("Cannot read {}: {e}", local.path)))?;
-            let app2 = app.clone();
+            let progress2 = progress.clone();
             let name = local.path.clone();
             let start = done;
             let mut sent = 0u64;
             let stream = tokio_util::io::ReaderStream::with_capacity(file, 1 << 20).map(move |chunk| {
                 if let Ok(c) = &chunk {
                     sent += c.len() as u64;
-                    let _ = app2.emit("lfs:progress", Progress { phase: "upload", done_bytes: start + sent, total_bytes: total, file: name.clone() });
+                    progress2("upload", start + sent, total, &name);
                 }
                 chunk
             });
@@ -224,9 +232,15 @@ async fn local_matches(path: &Path, oid: &str, size: u64) -> bool {
 /// Returns how many were downloaded.
 #[tauri::command]
 pub async fn lfs_download(app: AppHandle, owner: String, repo: String, objects: Vec<LfsObject>) -> GhResult<usize> {
-    let api = Api::signed_in()?;
+    let emit = move |phase, done, total, file: &str| {
+        let _ = app.emit("lfs:progress", Progress { phase, done_bytes: done, total_bytes: total, file: file.to_string() });
+    };
+    download(&Api::signed_in()?, &owner, &repo, &objects, std::sync::Arc::new(emit)).await
+}
+
+pub(crate) async fn download(api: &Api, owner: &str, repo: &str, objects: &[LfsObject], progress: OnProgress) -> GhResult<usize> {
     let mut needed = Vec::new();
-    for o in &objects {
+    for o in objects {
         if !local_matches(Path::new(&o.path), &o.oid, o.size).await {
             needed.push(o);
         }
@@ -235,7 +249,7 @@ pub async fn lfs_download(app: AppHandle, owner: String, repo: String, objects: 
     let mut done = 0u64;
     let mut count = 0;
     for chunk in needed.chunks(BATCH) {
-        for obj in batch(&api, &owner, &repo, "download", chunk).await? {
+        for obj in batch(api, owner, repo, "download", chunk).await? {
             let oid = obj.get("oid").and_then(Value::as_str).unwrap_or_default();
             let Some(local) = chunk.iter().find(|o| o.oid == oid) else { continue };
             let (href, headers) = action(&obj, "download").ok_or_else(|| GhError::new(ErrorKind::NotFound, format!("{} is not on GitHub LFS.", local.path)))?;
@@ -256,7 +270,7 @@ pub async fn lfs_download(app: AppHandle, owner: String, repo: String, objects: 
                 hasher.update(&chunk);
                 file.write_all(&chunk).await.map_err(|e| GhError::new(ErrorKind::Other, e.to_string()))?;
                 done += chunk.len() as u64;
-                let _ = app.emit("lfs:progress", Progress { phase: "download", done_bytes: done, total_bytes: total, file: local.path.clone() });
+                progress("download", done, total, &local.path);
             }
             file.flush().await.map_err(|e| GhError::new(ErrorKind::Other, e.to_string()))?;
             drop(file);
@@ -269,6 +283,13 @@ pub async fn lfs_download(app: AppHandle, owner: String, repo: String, objects: 
         }
     }
     Ok(count)
+}
+
+#[cfg(test)]
+pub(crate) mod tests_support {
+    pub async fn hash(path: &std::path::Path) -> (String, u64) {
+        super::hash_file(path).await.unwrap()
+    }
 }
 
 #[cfg(test)]

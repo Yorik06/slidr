@@ -5,6 +5,8 @@ mod fsio;
 mod github;
 mod keychain;
 mod lfs;
+#[cfg(test)]
+mod live_test;
 mod media;
 mod open_file;
 
