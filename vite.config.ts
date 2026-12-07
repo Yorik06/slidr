@@ -15,7 +15,7 @@ export default defineConfig({
     watch: { ignored: ["**/src-tauri/**"] },
   },
   // Pre-bundle lazily imported deps so the dev server never reloads mid-session (and mid-test).
-  optimizeDeps: { include: ["jspdf", "html-to-image", "pptxgenjs", "@dnd-kit/core", "@dnd-kit/sortable", "zod", "immer", "zustand"] },
+  optimizeDeps: { include: ["@dnd-kit/core", "@dnd-kit/utilities", "@dnd-kit/sortable", "zod", "immer", "zustand"] },
   envPrefix: ["VITE_", "TAURI_ENV_"],
   build: {
     target: "es2022",

@@ -3,6 +3,7 @@
 mod fsio;
 mod github;
 mod keychain;
+mod media;
 mod open_file;
 
 use open_file::PendingOpen;
@@ -18,7 +19,7 @@ pub fn run() {
         .plugin(
             tauri_plugin_window_state::Builder::default()
                 .with_state_flags(StateFlags::all())
-                .with_denylist(&["audience"])
+                .with_denylist(&["player"])
                 .build(),
         )
         .manage(PendingOpen::default())
@@ -38,6 +39,10 @@ pub fn run() {
             fsio::file_exists,
             fsio::remove_file,
             open_file::take_pending_open,
+            media::scan_media,
+            media::allow_media,
+            media::stat_files,
+            media::find_media,
             github::gh_builtin_client_id,
             github::gh_device_start,
             github::gh_device_poll,

@@ -19,6 +19,8 @@ export interface AppState {
   playStart: number;
 
   update: (recipe: (draft: Project) => void, coalesceKey?: string) => void;
+  /** Apply a change that is not an edit (e.g. measured video lengths): no undo step. */
+  patch: (recipe: (draft: Project) => void) => void;
   replaceProject: (p: Project) => void;
   undo: () => void;
   redo: () => void;
@@ -55,6 +57,14 @@ export const useApp = create<AppState>()((set, get) => ({
       d.updatedAt = new Date().toISOString();
     });
     set((s) => ({ project: stamped, history: record(history, project, key ?? null, Date.now()), selectedIds: validSelection(stamped, s.selectedIds) }));
+  },
+
+  patch: (recipe) => {
+    const { project } = get();
+    const next = produce(project, (d) => {
+      recipe(d);
+    });
+    if (next !== project) set({ project: next });
   },
 
   replaceProject: (p) => {
