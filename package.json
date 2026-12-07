@@ -9,7 +9,10 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:e2e": "playwright test",
-    "tauri": "tauri"
+    "tauri": "tauri",
+    "build:mac": "bash scripts/build-macos.sh",
+    "build:linux": "bash scripts/build-linux.sh",
+    "build:windows": "pwsh -File scripts/build-windows.ps1"
   },
   "license": "MIT",
   "type": "module",
