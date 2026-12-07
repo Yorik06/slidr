@@ -64,6 +64,7 @@ const SHORTCUTS: ReadonlyArray<[Shortcut, CommandId]> = [
   [{ key: "a", mod: true }, "selectAll"],
   [{ key: "Enter", mod: true }, "play"],
   [{ key: "e", mod: true, shift: true }, "exportVideo"],
+  [{ key: "g", mod: true, shift: true }, "github"],
 ];
 
 function isTyping(t: EventTarget | null): boolean {

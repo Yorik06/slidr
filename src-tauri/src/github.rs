@@ -43,12 +43,12 @@ pub struct GhError {
 }
 
 impl GhError {
-    fn new(kind: ErrorKind, message: impl Into<String>) -> Self {
+    pub(crate) fn new(kind: ErrorKind, message: impl Into<String>) -> Self {
         GhError { kind, message: message.into() }
     }
 }
 
-type GhResult<T> = Result<T, GhError>;
+pub(crate) type GhResult<T> = Result<T, GhError>;
 
 /// Map an HTTP status to an error kind. Contents API answers 409 (and sometimes 422 with a
 /// "sha" message) when the `sha` we send is not the file's current one.
@@ -64,7 +64,7 @@ pub fn classify_status(status: u16, body: &str) -> ErrorKind {
     }
 }
 
-fn github_message(body: &str) -> String {
+pub(crate) fn github_message(body: &str) -> String {
     serde_json::from_str::<Value>(body)
         .ok()
         .and_then(|v| v.get("message").and_then(Value::as_str).map(str::to_owned))
@@ -122,7 +122,7 @@ pub fn interpret_poll(body: &Value) -> PollResponse {
     PollResponse::Status(status)
 }
 
-fn http() -> GhResult<reqwest::Client> {
+pub(crate) fn http() -> GhResult<reqwest::Client> {
     reqwest::Client::builder()
         .user_agent(USER_AGENT)
         .build()
@@ -207,8 +207,8 @@ pub struct PutResult {
     pub commit_url: String,
 }
 
-struct Api {
-    token: Token,
+pub(crate) struct Api {
+    pub(crate) token: Token,
 }
 
 /// Percent-encode a path segment (keeps `/` between segments).
@@ -234,7 +234,7 @@ pub fn decode_content(b64: &str) -> GhResult<String> {
 }
 
 impl Api {
-    fn signed_in() -> GhResult<Self> {
+    pub(crate) fn signed_in() -> GhResult<Self> {
         match keychain::load().map_err(|e| GhError::new(ErrorKind::Other, e))? {
             Some(token) => Ok(Api { token }),
             None => Err(GhError::new(ErrorKind::Auth, "Not signed in to GitHub.")),
@@ -256,7 +256,7 @@ impl Api {
         Ok((status, text))
     }
 
-    async fn json(&self, method: Method, path: &str, body: Option<Value>) -> GhResult<Value> {
+    pub(crate) async fn json(&self, method: Method, path: &str, body: Option<Value>) -> GhResult<Value> {
         let (status, text) = self.send(method, path, body).await?;
         if !status.is_success() {
             return Err(GhError::new(classify_status(status.as_u16(), &text), github_message(&text)));
@@ -374,7 +374,7 @@ pub async fn gh_get_file(owner: String, repo: String, branch: String, path: Stri
         Err(e) => return Err(e),
     };
     if meta.is_array() {
-        return Err(GhError::new(ErrorKind::Other, format!("{path} is a folder, not a deck.")));
+        return Err(GhError::new(ErrorKind::Other, format!("{path} is a folder, not a show.")));
     }
     let sha = str_field(&meta, "sha");
     let inline = str_field(&meta, "content");
@@ -413,6 +413,83 @@ pub async fn gh_put_file(
         commit_sha: v.get("commit").map(|c| str_field(c, "sha")).unwrap_or_default(),
         commit_url: v.get("commit").map(|c| str_field(c, "html_url")).unwrap_or_default(),
     })
+}
+
+#[derive(Debug, Deserialize)]
+pub struct CommitFile {
+    pub path: String,
+    /// Text content; None deletes the path.
+    pub content: Option<String>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct CommitResult {
+    pub commit_sha: String,
+    pub commit_url: String,
+}
+
+/// Commit several text files (and deletions) to a branch in one commit with the Git Data API.
+/// When `expected_head` is given and the branch has moved, fails with `conflict`.
+#[tauri::command]
+pub async fn gh_commit(
+    owner: String,
+    repo: String,
+    branch: String,
+    message: String,
+    files: Vec<CommitFile>,
+    expected_head: Option<String>,
+) -> GhResult<CommitResult> {
+    let api = Api::signed_in()?;
+    let base = format!("/repos/{}/{}", encode_path(&owner), encode_path(&repo));
+    let head = match api.json(Method::GET, &format!("{base}/git/ref/heads/{}", encode_path(&branch)), None).await {
+        Ok(r) => Some(r.get("object").map(|o| str_field(o, "sha")).unwrap_or_default()),
+        Err(e) if e.kind == ErrorKind::NotFound || e.kind == ErrorKind::Conflict || e.message.to_lowercase().contains("empty") => None,
+        Err(e) => return Err(e),
+    };
+    let head = match head {
+        Some(h) => h,
+        None => {
+            // Empty repository (or new branch on an empty repo): the Git Data API needs a first
+            // commit, so create one with the Contents API.
+            let first = files.iter().find(|f| f.content.is_some()).ok_or_else(|| GhError::new(ErrorKind::Other, "Nothing to commit."))?;
+            let put = gh_put_file(owner.clone(), repo.clone(), branch.clone(), first.path.clone(), message.clone(), first.content.clone().unwrap_or_default(), None).await?;
+            put.commit_sha
+        }
+    };
+    if let Some(expected) = expected_head.filter(|e| !e.is_empty()) {
+        if expected != head {
+            return Err(GhError::new(ErrorKind::Conflict, "The branch changed on GitHub since you last synced."));
+        }
+    }
+    let commit = api.json(Method::GET, &format!("{base}/git/commits/{head}"), None).await?;
+    let base_tree = commit.get("tree").map(|t| str_field(t, "sha")).unwrap_or_default();
+    let entries: Vec<Value> = files
+        .iter()
+        .map(|f| match &f.content {
+            Some(c) => json!({ "path": f.path, "mode": "100644", "type": "blob", "content": c }),
+            None => json!({ "path": f.path, "mode": "100644", "type": "blob", "sha": Value::Null }),
+        })
+        .collect();
+    let tree = api.json(Method::POST, &format!("{base}/git/trees"), Some(json!({ "base_tree": base_tree, "tree": entries }))).await?;
+    let new_commit = api
+        .json(Method::POST, &format!("{base}/git/commits"), Some(json!({ "message": message, "tree": str_field(&tree, "sha"), "parents": [head] })))
+        .await?;
+    let sha = str_field(&new_commit, "sha");
+    api.json(Method::PATCH, &format!("{base}/git/refs/heads/{}", encode_path(&branch)), Some(json!({ "sha": sha, "force": false })))
+        .await
+        .map_err(|e| if e.kind == ErrorKind::Other && e.message.contains("fast forward") { GhError::new(ErrorKind::Conflict, "The branch changed on GitHub while pushing.") } else { e })?;
+    Ok(CommitResult { commit_url: str_field(&new_commit, "html_url"), commit_sha: sha })
+}
+
+/// Current commit sha of a branch (None for an empty repository or missing branch).
+#[tauri::command]
+pub async fn gh_branch_head(owner: String, repo: String, branch: String) -> GhResult<Option<String>> {
+    let api = Api::signed_in()?;
+    match api.json(Method::GET, &format!("/repos/{}/{}/git/ref/heads/{}", encode_path(&owner), encode_path(&repo), encode_path(&branch)), None).await {
+        Ok(r) => Ok(r.get("object").map(|o| str_field(o, "sha"))),
+        Err(e) if e.kind == ErrorKind::NotFound || e.kind == ErrorKind::Conflict => Ok(None),
+        Err(e) => Err(e),
+    }
 }
 
 #[cfg(test)]

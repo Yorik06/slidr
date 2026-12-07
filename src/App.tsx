@@ -8,6 +8,7 @@ import { PlayerScreen } from "./player/PlayerScreen";
 import { play } from "./player/host";
 import { ExportDialog } from "./export/ExportDialog";
 import { useExport } from "./export/run";
+import { GitHubDialog, useGitHubDialog } from "./github/GitHubDialog";
 import { addMediaDialog, relinkMissing, removeSelected, startMissingWatch } from "./library/actions";
 
 function isTextField(el: Element | null): boolean {
@@ -50,6 +51,7 @@ function useCoreCommands() {
       registerCommand("removeSelected", () => void (isTextField(document.activeElement) || removeSelected())),
       registerCommand("relink", relinkMissing),
       registerCommand("play", () => play()),
+      registerCommand("github", () => useGitHubDialog.setState({ open: true })),
       registerCommand("exportVideo", () => {
         if (useApp.getState().project.items.length) useExport.setState({ open: true, phase: { kind: "idle" } });
       }),
@@ -75,6 +77,7 @@ export function App() {
     <>
       <Library />
       <ExportDialog />
+      <GitHubDialog />
       {mode === "play" && <PlayerScreen />}
     </>
   );

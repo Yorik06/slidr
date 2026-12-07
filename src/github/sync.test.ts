@@ -52,7 +52,7 @@ describe("helpers", () => {
   it("normalizes repo paths", () => {
     expect(normalizeRepoPath("/decks//talk")).toBe("decks/talk.slidr");
     expect(normalizeRepoPath("a\\b.SLIDR")).toBe("a/b.SLIDR");
-    expect(normalizeRepoPath("  ")).toBe("deck.slidr");
+    expect(normalizeRepoPath("  ")).toBe("show.slidr");
   });
   it("builds stable link keys", () => {
     expect(linkKey({ owner: "o", repo: "r", branch: "main", path: "d.slidr" })).toBe("o/r@main:d.slidr");
