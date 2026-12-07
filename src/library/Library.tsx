@@ -17,6 +17,7 @@ import { Thumb } from "./Thumb";
 import { chooseDisplay, listDisplays, play, stopRemote, useHost, type Display } from "../player/host";
 import { getSetting } from "../io/settings";
 import { useExport } from "../export/run";
+import { useGitHubDialog } from "../github/GitHubDialog";
 
 function isTyping(t: EventTarget | null): boolean {
   return t instanceof HTMLElement && (t.isContentEditable || t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT");
@@ -168,7 +169,7 @@ export function Library() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (useApp.getState().mode !== "library" || useExport.getState().open || isTyping(e.target) || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (useApp.getState().mode !== "library" || useExport.getState().open || useGitHubDialog.getState().open || isTyping(e.target) || e.metaKey || e.ctrlKey || e.altKey) return;
       const st = useApp.getState();
       if (e.key === "Backspace" || e.key === "Delete") {
         e.preventDefault();

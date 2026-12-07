@@ -4,6 +4,7 @@ mod export;
 mod fsio;
 mod github;
 mod keychain;
+mod lfs;
 mod media;
 mod open_file;
 
@@ -60,6 +61,11 @@ pub fn run() {
             github::gh_find_decks,
             github::gh_get_file,
             github::gh_put_file,
+            github::gh_commit,
+            github::gh_branch_head,
+            lfs::lfs_hash_files,
+            lfs::lfs_upload,
+            lfs::lfs_download,
         ])
         .build(tauri::generate_context!())
         .expect("error while building Slidr");

@@ -74,6 +74,18 @@ export interface RepoFileRef {
   path: string;
 }
 
+export interface FileHash {
+  path: string;
+  oid: string;
+  size: number;
+}
+
+export interface LfsObject {
+  oid: string;
+  size: number;
+  path: string;
+}
+
 export const gh = {
   builtinClientId: () => call<string | null>("gh_builtin_client_id"),
   deviceStart: (clientId: string) => call<DeviceCode>("gh_device_start", { clientId }),
@@ -85,4 +97,10 @@ export const gh = {
   getFile: (f: RepoFileRef) => call<RemoteFile | null>("gh_get_file", { ...f }),
   putFile: (f: RepoFileRef, message: string, content: string, sha: string | null) =>
     call<PutResult>("gh_put_file", { ...f, message, content, sha }),
+  commit: (r: { owner: string; repo: string; branch: string }, message: string, files: Array<{ path: string; content: string | null }>, expectedHead: string | null) =>
+    call<{ commit_sha: string; commit_url: string }>("gh_commit", { ...r, message, files, expectedHead }),
+  branchHead: (r: { owner: string; repo: string; branch: string }) => call<string | null>("gh_branch_head", { ...r }),
+  hashFiles: (paths: string[]) => call<FileHash[]>("lfs_hash_files", { paths }),
+  lfsUpload: (owner: string, repo: string, objects: LfsObject[]) => call<number>("lfs_upload", { owner, repo, objects }),
+  lfsDownload: (owner: string, repo: string, objects: LfsObject[]) => call<number>("lfs_download", { owner, repo, objects }),
 };

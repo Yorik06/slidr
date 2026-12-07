@@ -67,13 +67,13 @@ export async function contentHash(text: string): Promise<string> {
 
 /** Default commit message. */
 export function defaultCommitMessage(title: string, isNew: boolean): string {
-  return isNew ? `Add deck "${title}"` : `Update deck "${title}"`;
+  return isNew ? `Add slideshow "${title}"` : `Update slideshow "${title}"`;
 }
 
 /** Normalize a user-entered repo path: no leading slash, `.slidr` extension. */
 export function normalizeRepoPath(p: string): string {
   let s = p.trim().replace(/\\/g, "/").replace(/^\/+/, "").replace(/\/{2,}/g, "/");
-  if (!s) s = "deck.slidr";
+  if (!s) s = "show.slidr";
   if (!s.toLowerCase().endsWith(".slidr")) s += ".slidr";
   return s;
 }
