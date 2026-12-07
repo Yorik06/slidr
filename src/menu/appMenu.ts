@@ -101,6 +101,8 @@ async function buildMenu(): Promise<void> {
       await item(api, { text: "Present", command: "present", accelerator: "CmdOrCtrl+Enter" }),
       await item(api, { text: "Presenter View", command: "presenter", accelerator: "CmdOrCtrl+Shift+Enter" }),
       await sep(api),
+      await item(api, { text: "GitHub…", command: "github", accelerator: "CmdOrCtrl+Shift+G" }),
+      await sep(api),
       await api.PredefinedMenuItem.new({ item: "Fullscreen" }),
     ],
   });

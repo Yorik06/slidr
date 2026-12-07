@@ -5,9 +5,11 @@ export interface Settings {
   recentFiles: string[];
   autosave: boolean;
   githubClientId: string;
+  /** Last synced remote sha + content hash per linked file (see github/sync.ts). */
+  githubBases: Record<string, { sha: string; hash: string }>;
 }
 
-const DEFAULTS: Settings = { recentFiles: [], autosave: true, githubClientId: "" };
+const DEFAULTS: Settings = { recentFiles: [], autosave: true, githubClientId: "", githubBases: {} };
 const MAX_RECENT = 10;
 
 type StoreLike = { get<T>(key: string): Promise<T | undefined>; set(key: string, value: unknown): Promise<void>; save(): Promise<void> };
