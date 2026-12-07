@@ -1,117 +1,86 @@
 import { create } from "zustand";
 import { produce } from "immer";
-import { createDeck } from "../model/factory";
-import type { Deck } from "../model/schema";
+import { createProject, type Project } from "../model/project";
 import { emptyHistory, record, redo, undo, type History } from "./history";
 
-export type AppMode = "edit" | "present" | "presenter";
+export type AppMode = "library" | "play";
 
-export interface EditorState {
-  deck: Deck;
-  /** The deck as last saved/opened; dirty when `deck !== savedDeck`. */
-  savedDeck: Deck;
+export interface AppState {
+  project: Project;
+  /** The project as last saved/opened; dirty when `project !== savedProject`. */
+  savedProject: Project;
   filePath: string | null;
-  currentSlideId: string;
   selectedIds: string[];
-  editingId: string | null;
-  history: History<Deck>;
+  /** Anchor for shift-click range selection. */
+  anchorId: string | null;
+  history: History<Project>;
   mode: AppMode;
-  /** Slide index to start presenting from. */
-  presentStart: number;
+  /** Item index to start playing from. */
+  playStart: number;
 
-  update: (recipe: (draft: Deck) => void, coalesceKey?: string) => void;
-  /** Replace the whole deck as one undoable change (e.g. after a pull). */
-  replaceDeck: (deck: Deck) => void;
+  update: (recipe: (draft: Project) => void, coalesceKey?: string) => void;
+  replaceProject: (p: Project) => void;
   undo: () => void;
   redo: () => void;
-  loadDeck: (deck: Deck, filePath: string | null) => void;
-  markSaved: (filePath: string, deck?: Deck) => void;
-  selectSlide: (id: string) => void;
-  select: (ids: string[]) => void;
-  setEditing: (id: string | null) => void;
-  setMode: (mode: AppMode, startIndex?: number) => void;
+  loadProject: (p: Project, filePath: string | null) => void;
+  markSaved: (filePath: string, p?: Project) => void;
+  select: (ids: string[], anchorId?: string | null) => void;
+  setMode: (mode: AppMode, start?: number) => void;
 }
 
-function keepSelectionValid(deck: Deck, currentSlideId: string, selectedIds: string[]) {
-  const slide = deck.slides.find((s) => s.id === currentSlideId) ?? deck.slides[0]!;
-  const ids = new Set(slide.elements.map((e) => e.id));
-  return { currentSlideId: slide.id, selectedIds: selectedIds.filter((i) => ids.has(i)) };
+function validSelection(p: Project, ids: string[]): string[] {
+  const all = new Set(p.items.map((i) => i.id));
+  return ids.filter((i) => all.has(i));
 }
 
-const initialDeck = createDeck();
+const initial = createProject();
 
-export const useEditor = create<EditorState>()((set, get) => ({
-  deck: initialDeck,
-  savedDeck: initialDeck,
+export const useApp = create<AppState>()((set, get) => ({
+  project: initial,
+  savedProject: initial,
   filePath: null,
-  currentSlideId: initialDeck.slides[0]!.id,
   selectedIds: [],
-  editingId: null,
-  history: emptyHistory<Deck>(),
-  mode: "edit",
-  presentStart: 0,
+  anchorId: null,
+  history: emptyHistory<Project>(),
+  mode: "library",
+  playStart: 0,
 
-  update: (recipe, coalesceKey) => {
-    const { deck, history } = get();
-    const next = produce(deck, (d) => {
+  update: (recipe, key) => {
+    const { project, history } = get();
+    const next = produce(project, (d) => {
       recipe(d);
     });
-    if (next === deck) return;
+    if (next === project) return;
     const stamped = produce(next, (d) => {
-      d.meta.updatedAt = new Date().toISOString();
+      d.updatedAt = new Date().toISOString();
     });
-    set((s) => ({
-      deck: stamped,
-      history: record(history, deck, coalesceKey ?? null, Date.now()),
-      ...keepSelectionValid(stamped, s.currentSlideId, s.selectedIds),
-    }));
+    set((s) => ({ project: stamped, history: record(history, project, key ?? null, Date.now()), selectedIds: validSelection(stamped, s.selectedIds) }));
   },
 
-  replaceDeck: (next) => {
-    const { deck, history } = get();
-    if (next === deck) return;
-    set((s) => ({
-      deck: next,
-      history: record(history, deck, null, Date.now()),
-      editingId: null,
-      ...keepSelectionValid(next, s.currentSlideId, []),
-    }));
+  replaceProject: (p) => {
+    const { project, history } = get();
+    if (p === project) return;
+    set((s) => ({ project: p, history: record(history, project, null, Date.now()), selectedIds: validSelection(p, s.selectedIds) }));
   },
 
   undo: () => {
-    const { deck, history } = get();
-    const r = undo(history, deck);
-    if (!r) return;
-    set((s) => ({ deck: r.state, history: r.history, editingId: null, ...keepSelectionValid(r.state, s.currentSlideId, s.selectedIds) }));
+    const { project, history } = get();
+    const r = undo(history, project);
+    if (r) set((s) => ({ project: r.state, history: r.history, selectedIds: validSelection(r.state, s.selectedIds) }));
   },
 
   redo: () => {
-    const { deck, history } = get();
-    const r = redo(history, deck);
-    if (!r) return;
-    set((s) => ({ deck: r.state, history: r.history, editingId: null, ...keepSelectionValid(r.state, s.currentSlideId, s.selectedIds) }));
+    const { project, history } = get();
+    const r = redo(history, project);
+    if (r) set((s) => ({ project: r.state, history: r.history, selectedIds: validSelection(r.state, s.selectedIds) }));
   },
 
-  loadDeck: (deck, filePath) =>
-    set({
-      deck,
-      savedDeck: deck,
-      filePath,
-      currentSlideId: deck.slides[0]!.id,
-      selectedIds: [],
-      editingId: null,
-      history: emptyHistory<Deck>(),
-      mode: "edit",
-    }),
+  loadProject: (p, filePath) =>
+    set({ project: p, savedProject: p, filePath, selectedIds: [], anchorId: null, history: emptyHistory<Project>(), mode: "library" }),
 
-  markSaved: (filePath, deck) => set((s) => ({ filePath, savedDeck: deck ?? s.deck })),
-
-  selectSlide: (id) => set({ currentSlideId: id, selectedIds: [], editingId: null }),
-  select: (ids) => set((s) => ({ selectedIds: ids, editingId: s.editingId && ids.includes(s.editingId) ? s.editingId : null })),
-  setEditing: (id) => set({ editingId: id }),
-  setMode: (mode, startIndex) => set((s) => ({ mode, presentStart: startIndex ?? s.presentStart, editingId: null })),
+  markSaved: (filePath, p) => set((s) => ({ filePath, savedProject: p ?? s.project })),
+  select: (ids, anchorId) => set((s) => ({ selectedIds: ids, anchorId: anchorId === undefined ? s.anchorId : anchorId })),
+  setMode: (mode, start) => set((s) => ({ mode, playStart: start ?? s.playStart })),
 }));
 
-/** Convenience selectors */
-export const selectCurrentSlide = (s: EditorState) => s.deck.slides.find((sl) => sl.id === s.currentSlideId) ?? s.deck.slides[0]!;
-export const selectIsDirty = (s: EditorState) => s.deck !== s.savedDeck;
+export const selectIsDirty = (s: AppState) => s.project !== s.savedProject;

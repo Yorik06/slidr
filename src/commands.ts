@@ -10,15 +10,13 @@ export type CommandId =
   | "saveAs"
   | "undo"
   | "redo"
-  | "present"
-  | "presenter"
-  | "exportPdf"
-  | "exportPng"
-  | "exportPptx"
-  | "github"
-  | "newSlide"
-  | "duplicateSlide"
-  | "deleteSlide";
+  | "addMedia"
+  | "removeSelected"
+  | "selectAll"
+  | "play"
+  | "exportVideo"
+  | "relink"
+  | "github";
 
 type Handler = () => void | Promise<void>;
 
@@ -62,10 +60,10 @@ const SHORTCUTS: ReadonlyArray<[Shortcut, CommandId]> = [
   [{ key: "z", mod: true }, "undo"],
   [{ key: "z", mod: true, shift: true }, "redo"],
   [{ key: "y", mod: true }, "redo"],
-  [{ key: "Enter", mod: true }, "present"],
-  [{ key: "Enter", mod: true, shift: true }, "presenter"],
-  [{ key: "m", mod: true, shift: true }, "newSlide"],
-  [{ key: "e", mod: true, shift: true }, "exportPdf"],
+  [{ key: "i", mod: true, shift: true }, "addMedia"],
+  [{ key: "a", mod: true }, "selectAll"],
+  [{ key: "Enter", mod: true }, "play"],
+  [{ key: "e", mod: true, shift: true }, "exportVideo"],
 ];
 
 function isTyping(t: EventTarget | null): boolean {

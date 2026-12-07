@@ -6,7 +6,7 @@ import { runCommand, type CommandId } from "../commands";
 import { baseName } from "../model/format";
 import { isMac, isTauri } from "../platform";
 import { getSetting, onSettingChange, setSetting } from "../io/settings";
-import { openDeckAt } from "../io/files";
+import { openProjectAt } from "../io/files";
 
 type MenuApi = typeof import("@tauri-apps/api/menu");
 
@@ -32,10 +32,10 @@ async function buildMenu(): Promise<void> {
   const recentItems = recent.length
     ? await Promise.all(
         recent.map((path, i) =>
-          api.MenuItem.new({ id: `recent-${i}`, text: baseName(path), action: () => void openDeckAt(path) }),
+          api.MenuItem.new({ id: `recent-${i}`, text: baseName(path), action: () => void openProjectAt(path) }),
         ),
       )
-    : [await api.MenuItem.new({ id: "recent-none", text: "No recent decks", enabled: false })];
+    : [await api.MenuItem.new({ id: "recent-none", text: "No recent shows", enabled: false })];
   const clearRecent = await api.MenuItem.new({
     id: "recent-clear",
     text: "Clear Menu",
@@ -46,7 +46,7 @@ async function buildMenu(): Promise<void> {
   const file = await api.Submenu.new({
     text: "File",
     items: [
-      await item(api, { text: "New Deck", command: "new", accelerator: "CmdOrCtrl+N" }),
+      await item(api, { text: "New Show", command: "new", accelerator: "CmdOrCtrl+N" }),
       await item(api, { text: "Open…", command: "open", accelerator: "CmdOrCtrl+O" }),
       await api.Submenu.new({ text: "Open Recent", items: [...recentItems, await sep(api), clearRecent] }),
       await sep(api),
@@ -59,14 +59,9 @@ async function buildMenu(): Promise<void> {
         action: () => void getSetting("autosave").then((v) => setSetting("autosave", !v)),
       }),
       await sep(api),
-      await api.Submenu.new({
-        text: "Export",
-        items: [
-          await item(api, { text: "PDF…", command: "exportPdf", accelerator: "CmdOrCtrl+Shift+E" }),
-          await item(api, { text: "PNG Images…", command: "exportPng" }),
-          await item(api, { text: "PowerPoint (.pptx)…", command: "exportPptx" }),
-        ],
-      }),
+      await item(api, { text: "Add Photos and Videos…", command: "addMedia", accelerator: "CmdOrCtrl+Shift+I" }),
+      await item(api, { text: "Relink Missing Files…", command: "relink" }),
+      await item(api, { text: "Export Video…", command: "exportVideo", accelerator: "CmdOrCtrl+Shift+E" }),
       await sep(api),
       await api.PredefinedMenuItem.new({ item: "CloseWindow" }),
       ...(isMac ? [] : [await api.PredefinedMenuItem.new({ item: "Quit" })]),
@@ -82,24 +77,15 @@ async function buildMenu(): Promise<void> {
       await api.PredefinedMenuItem.new({ item: "Cut" }),
       await api.PredefinedMenuItem.new({ item: "Copy" }),
       await api.PredefinedMenuItem.new({ item: "Paste" }),
-      await api.PredefinedMenuItem.new({ item: "SelectAll" }),
-    ],
-  });
-
-  const slide = await api.Submenu.new({
-    text: "Slide",
-    items: [
-      await item(api, { text: "New Slide", command: "newSlide", accelerator: "CmdOrCtrl+Shift+M" }),
-      await item(api, { text: "Duplicate Slide", command: "duplicateSlide" }),
-      await item(api, { text: "Delete Slide", command: "deleteSlide" }),
+      await item(api, { text: "Select All", command: "selectAll", accelerator: "CmdOrCtrl+A" }),
+      await item(api, { text: "Remove from Show", command: "removeSelected" }),
     ],
   });
 
   const view = await api.Submenu.new({
     text: "View",
     items: [
-      await item(api, { text: "Present", command: "present", accelerator: "CmdOrCtrl+Enter" }),
-      await item(api, { text: "Presenter View", command: "presenter", accelerator: "CmdOrCtrl+Shift+Enter" }),
+      await item(api, { text: "Play Slideshow", command: "play", accelerator: "CmdOrCtrl+Enter" }),
       await sep(api),
       await item(api, { text: "GitHub…", command: "github", accelerator: "CmdOrCtrl+Shift+G" }),
       await sep(api),
@@ -123,7 +109,7 @@ async function buildMenu(): Promise<void> {
     ],
   });
 
-  const items = [file, edit, slide, view, window_, help];
+  const items = [file, edit, view, window_, help];
   if (isMac) {
     const app = await api.Submenu.new({
       text: "Slidr",
