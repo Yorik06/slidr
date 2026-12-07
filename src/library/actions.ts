@@ -118,13 +118,19 @@ export function sortBy(key: SortKey, descending: boolean): void {
 
 // ---- Missing files ----
 
+const granted = new Set<string>();
+
 /** Check every item's file. Grants the webview access to the files that exist. */
 export async function checkMissing(): Promise<void> {
   const { project, filePath } = useApp.getState();
   const paths = project.items.map((i) => absolutePath(i.src, filePath));
   const musicPath = project.settings.music ? absolutePath(project.settings.music, filePath) : null;
   const all = musicPath ? [...paths, musicPath] : paths;
-  await allowPaths(all);
+  const fresh = all.filter((p) => !granted.has(p));
+  await allowPaths(fresh);
+  fresh.forEach((p) => granted.add(p));
+  // Tiles that tried to load before access was granted reload now.
+  if (fresh.length) useMedia.setState((s) => ({ generation: s.generation + 1 }));
   const stats = await statPaths(all);
   // Ignore the result if the show changed underneath us.
   if (useApp.getState().project.items !== project.items) return;

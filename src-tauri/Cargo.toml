@@ -1,7 +1,7 @@
 [package]
 name = "slidr"
-version = "0.1.0"
-description = "Slidr – a cross-platform slideshow app"
+version = "0.2.0"
+description = "Slidr – photo and video slideshows"
 authors = ["Slidr contributors"]
 license = "MIT"
 edition = "2021"

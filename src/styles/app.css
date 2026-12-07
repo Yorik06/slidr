@@ -149,7 +149,9 @@ textarea { resize: vertical; width: 100%; }
 .segmented button { border: none; border-radius: 0; background: transparent; }
 .segmented button.on { background: var(--accent); color: var(--accent-text); }
 .row.nowrap { flex-wrap: nowrap; align-items: center; }
-.path { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left; color: var(--muted); }
+.path { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
+.modal { overflow-x: hidden; }
+.modal .field > * { min-width: 0; }
 .ffmpeg-missing { display: flex; flex-direction: column; gap: 6px; }
 .progress { height: 6px; border-radius: 6px; background: var(--bg-elev-2); overflow: hidden; }
 .progress span { display: block; height: 100%; background: var(--accent); transition: width 0.2s; }

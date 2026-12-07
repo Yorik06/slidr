@@ -16,4 +16,4 @@ labels: bug
 - OS and version:
 - Slidr version:
 
-**Deck file** (attach a minimal `.slidr` if relevant)
+**Show file** (attach a minimal `.slidr` if relevant; media can be replaced with small stand-ins)

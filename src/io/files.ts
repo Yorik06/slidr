@@ -238,3 +238,14 @@ export async function installCloseGuard(): Promise<() => void> {
     else await clearRecovery();
   });
 }
+
+/** Shows opened from Finder/Explorer (double-click, "Open With", or a path argument). */
+export async function installOpenFileListener(): Promise<() => void> {
+  if (!isTauri) return () => undefined;
+  const { listen } = await import("@tauri-apps/api/event");
+  const { invoke } = await import("@tauri-apps/api/core");
+  const unlisten = await listen<string>("slidr://open-file", (e) => void openProjectAt(e.payload));
+  const pending = await invoke<string | null>("take_pending_open");
+  if (pending) await openProjectAt(pending);
+  return unlisten;
+}

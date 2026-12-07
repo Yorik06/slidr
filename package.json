@@ -1,7 +1,7 @@
 {
   "name": "slidr",
-  "version": "0.1.0",
-  "description": "Slidr – a cross-platform slideshow app",
+  "version": "0.2.0",
+  "description": "Slidr – photo and video slideshows",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",

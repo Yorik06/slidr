@@ -103,7 +103,7 @@ export function ExportDialog() {
               <span>Save to</span>
               <div className="row nowrap">
                 <span className="path" title={output ?? ""}>
-                  {output ?? "Choose when you export"}
+                  {output ? (output.split(/[\\/]/).pop() ?? output) : "Choose when you export"}
                 </span>
                 <button type="button" disabled={running} onClick={() => void chooseOutput()}>
                   Choose…
