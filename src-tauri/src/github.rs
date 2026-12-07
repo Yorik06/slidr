@@ -234,6 +234,11 @@ pub fn decode_content(b64: &str) -> GhResult<String> {
 }
 
 impl Api {
+    #[cfg(test)]
+    pub(crate) fn with_token(token: Token) -> Self {
+        Api { token }
+    }
+
     pub(crate) fn signed_in() -> GhResult<Self> {
         match keychain::load().map_err(|e| GhError::new(ErrorKind::Other, e))? {
             Some(token) => Ok(Api { token }),
@@ -360,11 +365,14 @@ pub fn deck_paths(tree: &Value) -> Vec<String> {
 /// Current version of a file on a branch, or None if it doesn't exist.
 #[tauri::command]
 pub async fn gh_get_file(owner: String, repo: String, branch: String, path: String) -> GhResult<Option<RemoteFile>> {
-    let api = Api::signed_in()?;
+    get_file(&Api::signed_in()?, &owner, &repo, &branch, &path).await
+}
+
+pub(crate) async fn get_file(api: &Api, owner: &str, repo: &str, branch: &str, path: &str) -> GhResult<Option<RemoteFile>> {
     let meta = api
         .json(
             Method::GET,
-            &format!("/repos/{}/{}/contents/{}?ref={}", encode_path(&owner), encode_path(&repo), encode_path(&path), encode_path(&branch)),
+            &format!("/repos/{}/{}/contents/{}?ref={}", encode_path(owner), encode_path(repo), encode_path(path), encode_path(branch)),
             None,
         )
         .await;
@@ -382,7 +390,7 @@ pub async fn gh_get_file(owner: String, repo: String, branch: String, path: Stri
         decode_content(&inline)?
     } else {
         // Files over 1 MB come without inline content: fetch the blob (up to 100 MB).
-        let blob = api.json(Method::GET, &format!("/repos/{}/{}/git/blobs/{}", encode_path(&owner), encode_path(&repo), sha), None).await?;
+        let blob = api.json(Method::GET, &format!("/repos/{}/{}/git/blobs/{}", encode_path(owner), encode_path(repo), sha), None).await?;
         decode_content(&str_field(&blob, "content"))?
     };
     Ok(Some(RemoteFile { sha, content }))
@@ -400,13 +408,17 @@ pub async fn gh_put_file(
     content: String,
     sha: Option<String>,
 ) -> GhResult<PutResult> {
-    let api = Api::signed_in()?;
+    put_file(&Api::signed_in()?, &owner, &repo, &branch, &path, &message, &content, sha).await
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(crate) async fn put_file(api: &Api, owner: &str, repo: &str, branch: &str, path: &str, message: &str, content: &str, sha: Option<String>) -> GhResult<PutResult> {
     let mut body = json!({ "message": message, "content": B64.encode(content.as_bytes()), "branch": branch });
     if let Some(s) = sha {
         body["sha"] = json!(s);
     }
     let v = api
-        .json(Method::PUT, &format!("/repos/{}/{}/contents/{}", encode_path(&owner), encode_path(&repo), encode_path(&path)), Some(body))
+        .json(Method::PUT, &format!("/repos/{}/{}/contents/{}", encode_path(owner), encode_path(repo), encode_path(path)), Some(body))
         .await?;
     Ok(PutResult {
         sha: v.get("content").map(|c| str_field(c, "sha")).unwrap_or_default(),
@@ -415,7 +427,7 @@ pub async fn gh_put_file(
     })
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, Serialize, Clone)]
 pub struct CommitFile {
     pub path: String,
     /// Text content; None deletes the path.
@@ -439,9 +451,12 @@ pub async fn gh_commit(
     files: Vec<CommitFile>,
     expected_head: Option<String>,
 ) -> GhResult<CommitResult> {
-    let api = Api::signed_in()?;
-    let base = format!("/repos/{}/{}", encode_path(&owner), encode_path(&repo));
-    let head = match api.json(Method::GET, &format!("{base}/git/ref/heads/{}", encode_path(&branch)), None).await {
+    commit(&Api::signed_in()?, &owner, &repo, &branch, &message, &files, expected_head).await
+}
+
+pub(crate) async fn commit(api: &Api, owner: &str, repo: &str, branch: &str, message: &str, files: &[CommitFile], expected_head: Option<String>) -> GhResult<CommitResult> {
+    let base = format!("/repos/{}/{}", encode_path(owner), encode_path(repo));
+    let head = match api.json(Method::GET, &format!("{base}/git/ref/heads/{}", encode_path(branch)), None).await {
         Ok(r) => Some(r.get("object").map(|o| str_field(o, "sha")).unwrap_or_default()),
         Err(e) if e.kind == ErrorKind::NotFound || e.kind == ErrorKind::Conflict || e.message.to_lowercase().contains("empty") => None,
         Err(e) => return Err(e),
@@ -452,7 +467,7 @@ pub async fn gh_commit(
             // Empty repository (or new branch on an empty repo): the Git Data API needs a first
             // commit, so create one with the Contents API.
             let first = files.iter().find(|f| f.content.is_some()).ok_or_else(|| GhError::new(ErrorKind::Other, "Nothing to commit."))?;
-            let put = gh_put_file(owner.clone(), repo.clone(), branch.clone(), first.path.clone(), message.clone(), first.content.clone().unwrap_or_default(), None).await?;
+            let put = put_file(api, owner, repo, branch, &first.path, message, first.content.as_deref().unwrap_or_default(), None).await?;
             put.commit_sha
         }
     };
@@ -475,7 +490,7 @@ pub async fn gh_commit(
         .json(Method::POST, &format!("{base}/git/commits"), Some(json!({ "message": message, "tree": str_field(&tree, "sha"), "parents": [head] })))
         .await?;
     let sha = str_field(&new_commit, "sha");
-    api.json(Method::PATCH, &format!("{base}/git/refs/heads/{}", encode_path(&branch)), Some(json!({ "sha": sha, "force": false })))
+    api.json(Method::PATCH, &format!("{base}/git/refs/heads/{}", encode_path(branch)), Some(json!({ "sha": sha, "force": false })))
         .await
         .map_err(|e| if e.kind == ErrorKind::Other && e.message.contains("fast forward") { GhError::new(ErrorKind::Conflict, "The branch changed on GitHub while pushing.") } else { e })?;
     Ok(CommitResult { commit_url: str_field(&new_commit, "html_url"), commit_sha: sha })
