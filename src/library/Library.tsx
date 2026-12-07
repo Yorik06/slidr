@@ -16,6 +16,7 @@ import { mediaUrl } from "./media";
 import { Thumb } from "./Thumb";
 import { chooseDisplay, listDisplays, play, stopRemote, useHost, type Display } from "../player/host";
 import { getSetting } from "../io/settings";
+import { useExport } from "../export/run";
 
 function isTyping(t: EventTarget | null): boolean {
   return t instanceof HTMLElement && (t.isContentEditable || t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT");
@@ -167,7 +168,7 @@ export function Library() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (useApp.getState().mode !== "library" || isTyping(e.target) || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (useApp.getState().mode !== "library" || useExport.getState().open || isTyping(e.target) || e.metaKey || e.ctrlKey || e.altKey) return;
       const st = useApp.getState();
       if (e.key === "Backspace" || e.key === "Delete") {
         e.preventDefault();
@@ -259,6 +260,9 @@ export function Library() {
             ))}
           </select>
         )}
+        <button type="button" disabled={!items.length} onClick={() => runCommand("exportVideo")} title="Export video (⇧⌘E)">
+          Export…
+        </button>
         <button type="button" className="primary" disabled={!items.length} onClick={() => runCommand("play")} data-testid="play" title="Play (⌘↩)">
           ▶ Play
         </button>

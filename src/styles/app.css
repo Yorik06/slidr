@@ -137,3 +137,22 @@ textarea { resize: vertical; width: 100%; }
 .player-name { font-size: 12px; max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .player-progress { flex: 1; height: 3px; border-radius: 3px; background: rgb(255 255 255 / 0.2); overflow: hidden; }
 .player-progress span { display: block; height: 100%; background: var(--accent); }
+
+/* ---- Modal ---- */
+.modal-backdrop { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; background: rgb(0 0 0 / 0.55); backdrop-filter: blur(4px); }
+.modal { width: min(560px, 92vw); max-height: 86vh; overflow-y: auto; background: var(--bg-elev); border: 1px solid var(--line); border-radius: 16px; padding: 22px; display: flex; flex-direction: column; gap: 14px; box-shadow: 0 30px 80px rgb(0 0 0 / 0.5); }
+.modal h2 { font-size: 17px; }
+.modal p { margin: 0; }
+.modal .field { grid-template-columns: 90px 1fr; align-items: start; }
+.modal-actions { justify-content: flex-end; margin-top: 6px; }
+.segmented { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; width: max-content; }
+.segmented button { border: none; border-radius: 0; background: transparent; }
+.segmented button.on { background: var(--accent); color: var(--accent-text); }
+.row.nowrap { flex-wrap: nowrap; align-items: center; }
+.path { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left; color: var(--muted); }
+.ffmpeg-missing { display: flex; flex-direction: column; gap: 6px; }
+.progress { height: 6px; border-radius: 6px; background: var(--bg-elev-2); overflow: hidden; }
+.progress span { display: block; height: 100%; background: var(--accent); transition: width 0.2s; }
+.progress-block { display: flex; flex-direction: column; gap: 6px; }
+.export-error { white-space: pre-wrap; max-height: 160px; overflow: auto; background: var(--bg); padding: 8px; border-radius: 8px; user-select: text; -webkit-user-select: text; }
+button.link { background: none; border: none; padding: 0; color: var(--accent); text-decoration: underline; }

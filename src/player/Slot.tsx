@@ -1,6 +1,7 @@
 /** One media layer in the player: a photo or video with its fit mode, Ken Burns and caption. */
 import { useEffect, useRef } from "react";
 import type { FitMode, MediaItem } from "../model/project";
+import { kenBurns } from "./kenburns";
 
 export type SlotRole = "current" | "leaving" | "next";
 
@@ -23,24 +24,16 @@ interface Props {
   onAudible?: (audible: boolean) => void;
 }
 
-function hash(s: string): number {
-  let h = 2166136261;
-  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
-  return h >>> 0;
-}
-
-/** A gentle, item-specific pan and zoom (same every time the item plays). */
+/** A gentle, item-specific pan and zoom (same every time the item plays, and in export). */
 function kenBurnsVars(id: string): React.CSSProperties {
-  const h = hash(id);
-  const pick = (shift: number, span: number) => (((h >>> shift) & 0xff) / 255 - 0.5) * span;
-  const zoomIn = (h & 1) === 0;
+  const k = kenBurns(id);
   return {
-    ["--kb-from-scale" as string]: zoomIn ? "1" : "1.14",
-    ["--kb-to-scale" as string]: zoomIn ? "1.14" : "1",
-    ["--kb-from-x" as string]: `${pick(1, 5)}%`,
-    ["--kb-from-y" as string]: `${pick(9, 5)}%`,
-    ["--kb-to-x" as string]: `${pick(17, 5)}%`,
-    ["--kb-to-y" as string]: `${pick(25, 5)}%`,
+    ["--kb-from-scale" as string]: String(k.fromScale),
+    ["--kb-to-scale" as string]: String(k.toScale),
+    ["--kb-from-x" as string]: `${k.fromX}%`,
+    ["--kb-from-y" as string]: `${k.fromY}%`,
+    ["--kb-to-x" as string]: `${k.toX}%`,
+    ["--kb-to-y" as string]: `${k.toY}%`,
   };
 }
 
