@@ -2,7 +2,7 @@
  * Pure deck mutations. Each takes a draft (immer) or plain deck and mutates it in place.
  * Keeping them pure and DOM-free makes them unit-testable.
  */
-import { current, isDraft } from "immer";
+import { current, isDraft, type Draft } from "immer";
 import { newId } from "./ids";
 import { createSlide } from "./factory";
 import type { Deck, LayoutId, Slide, SlideElement } from "./schema";
@@ -25,7 +25,7 @@ export function addSlide(deck: Deck, layout: LayoutId, afterId?: string): string
 
 /** Deep clone that also works on immer drafts. */
 function clone<T>(value: T): T {
-  return structuredClone(isDraft(value) ? current(value) : value);
+  return structuredClone(isDraft(value) ? (current(value as Draft<T>) as T) : value);
 }
 
 function cloneWithNewIds(slide: Slide): Slide {
