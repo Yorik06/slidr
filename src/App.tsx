@@ -10,6 +10,7 @@ import { checkRecovery, displayName, installCloseGuard, newDeck, openDeck, saveD
 import { installNativeDragDrop, installOpenFileHandler } from "./io/dragdrop";
 import { installAppMenu } from "./menu/appMenu";
 import { deleteSlide, duplicateSlide } from "./model/ops";
+import { runExport, type ExportKind } from "./export/exportActions";
 
 function currentIndex(): number {
   const s = useEditor.getState();
@@ -76,6 +77,9 @@ function useCoreCommands() {
       }),
       registerCommand("present", () => useEditor.getState().setMode("present", currentIndex())),
       registerCommand("presenter", () => useEditor.getState().setMode("presenter", currentIndex())),
+      registerCommand("exportPdf", () => runExport("pdf")),
+      registerCommand("exportPng", () => runExport("png")),
+      registerCommand("exportPptx", () => runExport("pptx")),
       installShortcutListener(),
     ];
     return () => offs.forEach((off) => off());
@@ -86,6 +90,19 @@ function PresentButtons() {
   const setMode = useEditor((s) => s.setMode);
   return (
     <>
+      <select
+        aria-label="Export"
+        data-testid="export"
+        value=""
+        onChange={(e) => {
+          if (e.target.value) void runExport(e.target.value as ExportKind);
+        }}
+      >
+        <option value="">⇪ Export…</option>
+        <option value="pdf">PDF</option>
+        <option value="png">PNG images (one per slide)</option>
+        <option value="pptx">PowerPoint (.pptx)</option>
+      </select>
       <button className="primary" data-testid="present" onClick={() => setMode("present", currentIndex())} title="Present from current slide (⌘↩)">
         ▶ Present
       </button>
