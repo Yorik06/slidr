@@ -223,3 +223,10 @@ input[type="color"] { width: 36px; height: 26px; border: 1px solid var(--border)
 .doc-title-input:hover, .doc-title-input:focus { border-color: var(--border) !important; background: var(--panel) !important; }
 .check { display: flex; gap: 6px; align-items: center; font-size: 12px; cursor: pointer; }
 .small { font-size: 11px; margin: 0; }
+.gh-panel { width: min(620px, 94vw); }
+.gh-section { display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--border); padding-top: 12px; }
+.gh-section h3 { margin: 0; font-size: 13px; }
+.gh-section p { margin: 0; line-height: 1.45; }
+.gh-device { display: flex; flex-direction: column; gap: 8px; }
+.modal textarea { width: 100%; resize: vertical; }
+.modal code { font-family: ui-monospace, Menlo, monospace; font-size: 12px; }

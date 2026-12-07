@@ -1,6 +1,8 @@
 //! Slidr native core: window management, plugins and IPC commands.
 
 mod fsio;
+mod github;
+mod keychain;
 mod open_file;
 
 use open_file::PendingOpen;
@@ -36,6 +38,15 @@ pub fn run() {
             fsio::file_exists,
             fsio::remove_file,
             open_file::take_pending_open,
+            github::gh_builtin_client_id,
+            github::gh_device_start,
+            github::gh_device_poll,
+            github::gh_status,
+            github::gh_logout,
+            github::gh_list_repos,
+            github::gh_find_decks,
+            github::gh_get_file,
+            github::gh_put_file,
         ])
         .build(tauri::generate_context!())
         .expect("error while building Slidr");

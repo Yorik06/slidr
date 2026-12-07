@@ -20,6 +20,8 @@ export interface EditorState {
   presentStart: number;
 
   update: (recipe: (draft: Deck) => void, coalesceKey?: string) => void;
+  /** Replace the whole deck as one undoable change (e.g. after a pull). */
+  replaceDeck: (deck: Deck) => void;
   undo: () => void;
   redo: () => void;
   loadDeck: (deck: Deck, filePath: string | null) => void;
@@ -62,6 +64,17 @@ export const useEditor = create<EditorState>()((set, get) => ({
       deck: stamped,
       history: record(history, deck, coalesceKey ?? null, Date.now()),
       ...keepSelectionValid(stamped, s.currentSlideId, s.selectedIds),
+    }));
+  },
+
+  replaceDeck: (next) => {
+    const { deck, history } = get();
+    if (next === deck) return;
+    set((s) => ({
+      deck: next,
+      history: record(history, deck, null, Date.now()),
+      editingId: null,
+      ...keepSelectionValid(next, s.currentSlideId, []),
     }));
   },
 

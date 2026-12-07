@@ -14,6 +14,8 @@ export default defineConfig({
     hmr: host ? { protocol: "ws", host, port: 1421 } : undefined,
     watch: { ignored: ["**/src-tauri/**"] },
   },
+  // Pre-bundle lazily imported deps so the dev server never reloads mid-session (and mid-test).
+  optimizeDeps: { include: ["jspdf", "html-to-image", "pptxgenjs", "@dnd-kit/core", "@dnd-kit/sortable", "zod", "immer", "zustand"] },
   envPrefix: ["VITE_", "TAURI_ENV_"],
   build: {
     target: "es2022",

@@ -59,6 +59,15 @@ async function buildMenu(): Promise<void> {
         action: () => void getSetting("autosave").then((v) => setSetting("autosave", !v)),
       }),
       await sep(api),
+      await api.Submenu.new({
+        text: "Export",
+        items: [
+          await item(api, { text: "PDF…", command: "exportPdf", accelerator: "CmdOrCtrl+Shift+E" }),
+          await item(api, { text: "PNG Images…", command: "exportPng" }),
+          await item(api, { text: "PowerPoint (.pptx)…", command: "exportPptx" }),
+        ],
+      }),
+      await sep(api),
       await api.PredefinedMenuItem.new({ item: "CloseWindow" }),
       ...(isMac ? [] : [await api.PredefinedMenuItem.new({ item: "Quit" })]),
     ],
@@ -91,6 +100,8 @@ async function buildMenu(): Promise<void> {
     items: [
       await item(api, { text: "Present", command: "present", accelerator: "CmdOrCtrl+Enter" }),
       await item(api, { text: "Presenter View", command: "presenter", accelerator: "CmdOrCtrl+Shift+Enter" }),
+      await sep(api),
+      await item(api, { text: "GitHub…", command: "github", accelerator: "CmdOrCtrl+Shift+G" }),
       await sep(api),
       await api.PredefinedMenuItem.new({ item: "Fullscreen" }),
     ],

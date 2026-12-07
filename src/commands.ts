@@ -65,6 +65,7 @@ const SHORTCUTS: ReadonlyArray<[Shortcut, CommandId]> = [
   [{ key: "Enter", mod: true }, "present"],
   [{ key: "Enter", mod: true, shift: true }, "presenter"],
   [{ key: "m", mod: true, shift: true }, "newSlide"],
+  [{ key: "e", mod: true, shift: true }, "exportPdf"],
 ];
 
 function isTyping(t: EventTarget | null): boolean {

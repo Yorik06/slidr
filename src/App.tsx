@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Editor } from "./editor/Editor";
 import { installShortcutListener, registerCommand } from "./commands";
 import { selectIsDirty, useEditor } from "./state/store";
@@ -10,6 +10,8 @@ import { checkRecovery, displayName, installCloseGuard, newDeck, openDeck, saveD
 import { installNativeDragDrop, installOpenFileHandler } from "./io/dragdrop";
 import { installAppMenu } from "./menu/appMenu";
 import { deleteSlide, duplicateSlide } from "./model/ops";
+import { runExport, type ExportKind } from "./export/exportActions";
+import { GitHubPanel } from "./github/GitHubPanel";
 
 function currentIndex(): number {
   const s = useEditor.getState();
@@ -48,7 +50,7 @@ function useInstall(install: () => Promise<() => void> | (() => void)) {
   }, []);
 }
 
-function useCoreCommands() {
+function useCoreCommands(openGitHub: () => void) {
   useEffect(() => {
     const offs = [
       registerCommand("undo", () => undoOrTextUndo("undo")),
@@ -76,16 +78,34 @@ function useCoreCommands() {
       }),
       registerCommand("present", () => useEditor.getState().setMode("present", currentIndex())),
       registerCommand("presenter", () => useEditor.getState().setMode("presenter", currentIndex())),
+      registerCommand("github", openGitHub),
+      registerCommand("exportPdf", () => runExport("pdf")),
+      registerCommand("exportPng", () => runExport("png")),
+      registerCommand("exportPptx", () => runExport("pptx")),
       installShortcutListener(),
     ];
     return () => offs.forEach((off) => off());
-  }, []);
+  }, [openGitHub]);
 }
 
-function PresentButtons() {
+function PresentButtons({ onGitHub }: { onGitHub: () => void }) {
   const setMode = useEditor((s) => s.setMode);
   return (
     <>
+      <GitHubButton onClick={onGitHub} />
+      <select
+        aria-label="Export"
+        data-testid="export"
+        value=""
+        onChange={(e) => {
+          if (e.target.value) void runExport(e.target.value as ExportKind);
+        }}
+      >
+        <option value="">⇪ Export…</option>
+        <option value="pdf">PDF</option>
+        <option value="png">PNG images (one per slide)</option>
+        <option value="pptx">PowerPoint (.pptx)</option>
+      </select>
       <button className="primary" data-testid="present" onClick={() => setMode("present", currentIndex())} title="Present from current slide (⌘↩)">
         ▶ Present
       </button>
@@ -93,6 +113,15 @@ function PresentButtons() {
         Presenter view
       </button>
     </>
+  );
+}
+
+function GitHubButton({ onClick }: { onClick: () => void }) {
+  const link = useEditor((s) => s.deck.github);
+  return (
+    <button onClick={onClick} title={link ? `Synced with ${link.owner}/${link.repo}` : "GitHub sign-in and sync"} data-testid="github">
+      {link ? `⎇ ${link.repo}` : "⎇ GitHub"}
+    </button>
   );
 }
 
@@ -151,7 +180,9 @@ function StatusBar() {
 }
 
 export function App() {
-  useCoreCommands();
+  const [githubOpen, setGithubOpen] = useState(false);
+  const openGitHub = useCallback(() => setGithubOpen(true), []);
+  useCoreCommands(openGitHub);
   const mode = useEditor((s) => s.mode);
   const [dropHover, setDropHover] = useState(false);
   useInstall(startAutosave);
@@ -168,7 +199,8 @@ export function App() {
   if (mode === "presenter") return <PresenterView />;
   return (
     <div className={dropHover ? "app drop-hover" : "app"}>
-      <Editor toolbarLeft={<FileButtons />} toolbarRight={<PresentButtons />} statusBar={<StatusBar />} />
+      <Editor toolbarLeft={<FileButtons />} toolbarRight={<PresentButtons onGitHub={openGitHub} />} statusBar={<StatusBar />} />
+      {githubOpen && <GitHubPanel onClose={() => setGithubOpen(false)} />}
     </div>
   );
 }
