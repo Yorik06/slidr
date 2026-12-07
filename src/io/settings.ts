@@ -7,9 +7,11 @@ export interface Settings {
   githubClientId: string;
   /** Last synced remote sha + content hash per linked file (see github/sync.ts). */
   githubBases: Record<string, { sha: string; hash: string }>;
+  /** Name of the display to play on; null = the display the window is on. */
+  playDisplay: string | null;
 }
 
-const DEFAULTS: Settings = { recentFiles: [], autosave: true, githubClientId: "", githubBases: {} };
+const DEFAULTS: Settings = { recentFiles: [], autosave: true, githubClientId: "", githubBases: {}, playDisplay: null };
 const MAX_RECENT = 10;
 
 type StoreLike = { get<T>(key: string): Promise<T | undefined>; set(key: string, value: unknown): Promise<void>; save(): Promise<void> };

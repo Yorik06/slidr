@@ -14,6 +14,8 @@ import { Inspector } from "./Inspector";
 import { absolutePath, clickSelect, formatDuration, moveItems } from "./logic";
 import { mediaUrl } from "./media";
 import { Thumb } from "./Thumb";
+import { chooseDisplay, listDisplays, play, stopRemote, useHost, type Display } from "../player/host";
+import { getSetting } from "../io/settings";
 
 function isTyping(t: EventTarget | null): boolean {
   return t instanceof HTMLElement && (t.isContentEditable || t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT");
@@ -109,6 +111,18 @@ export function Library() {
   const status = useStatus();
   const dropping = useFileDrop();
   const [dragId, setDragId] = useState<string | null>(null);
+  const remote = useHost((s) => s.remote);
+  const [displays, setDisplays] = useState<Display[]>([]);
+  const [playOn, setPlayOn] = useState<string | null>(null);
+  useEffect(() => {
+    const refresh = () => {
+      void listDisplays().then(setDisplays);
+      void getSetting("playDisplay").then(setPlayOn);
+    };
+    refresh();
+    window.addEventListener("focus", refresh);
+    return () => window.removeEventListener("focus", refresh);
+  }, []);
   const [thumb, setThumb] = useState(() => Number(localStorage.getItem(THUMB_KEY)) || 220);
   useEffect(() => localStorage.setItem(THUMB_KEY, String(thumb)), [thumb]);
 
@@ -131,7 +145,7 @@ export function Library() {
     select(r.selected, r.anchor);
   };
   const onOpen = (index: number) => {
-    useApp.getState().setMode("play", index);
+    void play(index);
   };
 
   const onDragStart = (e: DragStartEvent) => {
@@ -172,7 +186,7 @@ export function Library() {
         e.preventDefault();
         const ids = st.project.items.map((i) => i.id);
         const start = st.selectedIds.length ? ids.indexOf(st.selectedIds[0]!) : 0;
-        if (ids.length) st.setMode("play", Math.max(0, start));
+        if (ids.length) void play(Math.max(0, start));
       }
     };
     window.addEventListener("keydown", onKey);
@@ -226,10 +240,38 @@ export function Library() {
           <option value="date:desc">Date, newest first</option>
         </select>
         <input type="range" aria-label="Thumbnail size" min={140} max={360} value={thumb} onChange={(e) => setThumb(e.currentTarget.valueAsNumber)} />
+        {displays.length > 1 && (
+          <select
+            aria-label="Play on display"
+            value={playOn ?? ""}
+            onChange={(e) => {
+              const v = e.currentTarget.value || null;
+              setPlayOn(v);
+              void chooseDisplay(v);
+            }}
+          >
+            <option value="">Play on this display</option>
+            {displays.map((d) => (
+              <option key={d.label} value={d.name}>
+                {d.label}
+                {d.current ? " — this display" : ""}
+              </option>
+            ))}
+          </select>
+        )}
         <button type="button" className="primary" disabled={!items.length} onClick={() => runCommand("play")} data-testid="play" title="Play (⌘↩)">
           ▶ Play
         </button>
       </header>
+
+      {remote && (
+        <div className="banner banner-info" role="status">
+          <span>Playing on {remote}</span>
+          <button type="button" onClick={() => void stopRemote()}>
+            Stop
+          </button>
+        </div>
+      )}
 
       {missing.size > 0 && (
         <div className="banner" role="alert">

@@ -4,6 +4,8 @@ import { useApp } from "./state/store";
 import { checkRecovery, installCloseGuard, newShow, openProject, saveProject, saveProjectAs, startAutosave, startTitleSync } from "./io/files";
 import { installAppMenu } from "./menu/appMenu";
 import { Library } from "./library/Library";
+import { PlayerScreen } from "./player/PlayerScreen";
+import { play } from "./player/host";
 import { addMediaDialog, relinkMissing, removeSelected, startMissingWatch } from "./library/actions";
 
 function isTextField(el: Element | null): boolean {
@@ -45,6 +47,7 @@ function useCoreCommands() {
       registerCommand("addMedia", addMediaDialog),
       registerCommand("removeSelected", () => void (isTextField(document.activeElement) || removeSelected())),
       registerCommand("relink", relinkMissing),
+      registerCommand("play", () => play()),
       installShortcutListener(),
     ];
     return () => offs.forEach((off) => off());
@@ -62,5 +65,11 @@ export function App() {
     await checkRecovery();
     return () => undefined;
   });
-  return <Library />;
+  const mode = useApp((s) => s.mode);
+  return (
+    <>
+      <Library />
+      {mode === "play" && <PlayerScreen />}
+    </>
+  );
 }

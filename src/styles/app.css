@@ -96,3 +96,44 @@ textarea { resize: vertical; width: 100%; }
 .toggle { display: flex; align-items: center; gap: 8px; }
 
 .statusbar { display: flex; justify-content: space-between; padding: 5px 14px; font-size: 12px; border-top: 1px solid var(--line); color: var(--muted); min-height: 26px; }
+.banner-info { background: color-mix(in srgb, var(--accent) 14%, var(--bg)); border-bottom-color: color-mix(in srgb, var(--accent) 40%, var(--line)); }
+
+/* ---- Player ---- */
+.player { position: fixed; inset: 0; z-index: 100; background: #000; overflow: hidden; cursor: default; }
+.player.idle { cursor: none; }
+.slot { position: absolute; inset: 0; overflow: hidden; }
+.slot-next { visibility: hidden; }
+.slot-leaving { z-index: 1; }
+.slot-current { z-index: 2; }
+.slot-backdrop { position: absolute; inset: -6%; }
+.slot-backdrop img, .slot-backdrop canvas { width: 100%; height: 100%; object-fit: cover; filter: blur(48px) brightness(0.55) saturate(1.2); transform: scale(1.1); }
+.slot-frame { position: absolute; inset: 0; }
+.slot-frame img, .slot-frame video { width: 100%; height: 100%; display: block; }
+.kenburns { animation: kenburns var(--kb-ms) linear both; will-change: transform; }
+.paused .kenburns, .paused.slot { animation-play-state: paused; }
+@keyframes kenburns {
+  from { transform: translate(var(--kb-from-x), var(--kb-from-y)) scale(var(--kb-from-scale)); }
+  to { transform: translate(var(--kb-to-x), var(--kb-to-y)) scale(var(--kb-to-scale)); }
+}
+.enter-crossfade { animation: fade-in var(--t) ease both; }
+.leave-crossfade { animation: fade-out var(--t) ease both; }
+.enter-slide { animation: slide-in var(--t) cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.leave-slide { animation: slide-out var(--t) cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.enter-zoom { animation: zoom-in var(--t) ease both; }
+.leave-zoom { animation: fade-out var(--t) ease both; }
+@keyframes fade-in { from { opacity: 0; } }
+@keyframes fade-out { to { opacity: 0; } }
+@keyframes slide-in { from { transform: translateX(calc(var(--dir) * 100%)); } }
+@keyframes slide-out { to { transform: translateX(calc(var(--dir) * -100%)); } }
+@keyframes zoom-in { from { opacity: 0; transform: scale(1.18); } }
+.caption { position: absolute; left: 50%; bottom: 7%; transform: translateX(-50%); max-width: 80%; z-index: 3; padding: 10px 22px; border-radius: 12px; background: rgb(0 0 0 / 0.45); backdrop-filter: blur(10px); color: #fff; font-size: clamp(16px, 2.2vw, 34px); font-weight: 500; text-align: center; text-shadow: 0 1px 3px rgb(0 0 0 / 0.6); transition: bottom 0.3s; }
+.player:not(.idle) .caption { bottom: calc(7% + 64px); }
+.pause-badge { position: absolute; top: 24px; left: 50%; transform: translateX(-50%); z-index: 5; padding: 8px 16px; border-radius: 99px; background: rgb(0 0 0 / 0.6); color: #fff; font-weight: 600; backdrop-filter: blur(8px); }
+.player-controls { position: absolute; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 6; display: flex; align-items: center; gap: 10px; padding: 8px 14px; border-radius: 16px; background: rgb(20 20 24 / 0.72); backdrop-filter: blur(16px); color: #fff; transition: opacity 0.3s, transform 0.3s; width: min(720px, 90vw); }
+.player.idle .player-controls { opacity: 0; transform: translate(-50%, 12px); pointer-events: none; }
+.player-controls button { background: transparent; border: none; color: #fff; font-size: 16px; padding: 4px 8px; }
+.player-controls button:hover:not(:disabled) { background: rgb(255 255 255 / 0.12); }
+.player-pos, .player-time { font-size: 12px; font-variant-numeric: tabular-nums; color: rgb(255 255 255 / 0.75); white-space: nowrap; }
+.player-name { font-size: 12px; max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.player-progress { flex: 1; height: 3px; border-radius: 3px; background: rgb(255 255 255 / 0.2); overflow: hidden; }
+.player-progress span { display: block; height: 100%; background: var(--accent); }
