@@ -6,6 +6,8 @@ import { installAppMenu } from "./menu/appMenu";
 import { Library } from "./library/Library";
 import { PlayerScreen } from "./player/PlayerScreen";
 import { play } from "./player/host";
+import { ExportDialog } from "./export/ExportDialog";
+import { useExport } from "./export/run";
 import { addMediaDialog, relinkMissing, removeSelected, startMissingWatch } from "./library/actions";
 
 function isTextField(el: Element | null): boolean {
@@ -48,6 +50,9 @@ function useCoreCommands() {
       registerCommand("removeSelected", () => void (isTextField(document.activeElement) || removeSelected())),
       registerCommand("relink", relinkMissing),
       registerCommand("play", () => play()),
+      registerCommand("exportVideo", () => {
+        if (useApp.getState().project.items.length) useExport.setState({ open: true, phase: { kind: "idle" } });
+      }),
       installShortcutListener(),
     ];
     return () => offs.forEach((off) => off());
@@ -69,6 +74,7 @@ export function App() {
   return (
     <>
       <Library />
+      <ExportDialog />
       {mode === "play" && <PlayerScreen />}
     </>
   );

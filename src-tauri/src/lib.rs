@@ -1,5 +1,6 @@
 //! Slidr native core: window management, plugins and IPC commands.
 
+mod export;
 mod fsio;
 mod github;
 mod keychain;
@@ -23,6 +24,7 @@ pub fn run() {
                 .build(),
         )
         .manage(PendingOpen::default())
+        .manage(export::ExportState::default())
         .setup(|app| {
             if let Some(path) = open_file::deck_from_args(std::env::args()) {
                 if let Ok(mut slot) = app.state::<PendingOpen>().0.lock() {
@@ -43,6 +45,12 @@ pub fn run() {
             media::allow_media,
             media::stat_files,
             media::find_media,
+            export::find_ffmpeg,
+            export::probe_media,
+            export::run_ffmpeg,
+            export::cancel_ffmpeg,
+            export::export_temp_dir,
+            export::remove_temp_dir,
             github::gh_builtin_client_id,
             github::gh_device_start,
             github::gh_device_poll,

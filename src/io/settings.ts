@@ -9,9 +9,11 @@ export interface Settings {
   githubBases: Record<string, { sha: string; hash: string }>;
   /** Name of the display to play on; null = the display the window is on. */
   playDisplay: string | null;
+  /** ffmpeg chosen by the user ("" = find it automatically). */
+  ffmpegPath: string;
 }
 
-const DEFAULTS: Settings = { recentFiles: [], autosave: true, githubClientId: "", githubBases: {}, playDisplay: null };
+const DEFAULTS: Settings = { recentFiles: [], autosave: true, githubClientId: "", githubBases: {}, playDisplay: null, ffmpegPath: "" };
 const MAX_RECENT = 10;
 
 type StoreLike = { get<T>(key: string): Promise<T | undefined>; set(key: string, value: unknown): Promise<void>; save(): Promise<void> };
