@@ -1,6 +1,6 @@
 {
   "name": "slidr",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Slidr – a cross-platform slideshow app",
   "scripts": {
     "dev": "vite",
